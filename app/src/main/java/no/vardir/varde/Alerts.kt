@@ -1,5 +1,14 @@
 package no.vardir.varde
 
+import no.vardir.varde.delegation.Delegation
+import no.vardir.varde.delegation.DelegationStatus
+import no.vardir.varde.delegation.label
+import no.vardir.varde.inbox.AttentionItem
+import no.vardir.varde.inbox.AttentionKind
+import no.vardir.varde.inbox.attentionRoute
+import no.vardir.varde.inbox.mergeAttention
+import no.vardir.varde.repository.title
+
 /** Notification categories the user can switch on or off. */
 internal enum class AlertCategory(val label: String, val detail: String) {
     Failures("Failing checks and workflows", "A pull request's checks or a workflow's latest run failed."),

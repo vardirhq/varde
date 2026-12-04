@@ -2,6 +2,11 @@ package no.vardir.varde
 
 import org.junit.Assert.*
 import org.junit.Test
+import no.vardir.varde.delegation.Delegation
+import no.vardir.varde.delegation.DelegationStage
+import no.vardir.varde.delegation.DelegationStatus
+import no.vardir.varde.inbox.AttentionItem
+import no.vardir.varde.inbox.AttentionKind
 
 class AlertsTest {
     private fun item(kind: AttentionKind, url: String) = AttentionItem("Title", "o/r", kind, url, 9)

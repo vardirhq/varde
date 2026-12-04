@@ -7,7 +7,7 @@ See [product vision](docs/VISION.md) and [roadmap](docs/ROADMAP.md).
 If Varde saves you time, you can [buy me a coffee](https://buymeacoffee.com/madsendev).
 
 ## Build
-Use JDK 17, Android SDK 35 and Gradle 8.9. Run `GH_CLIENT_ID=your_client_id gradle :app:assembleDebug`. The public client ID is required for login; never embed a client secret. Enable Device Flow in the GitHub OAuth app. This initial client requires non-expiring access tokens; expired or revoked sessions require sign-in again.
+Use JDK 17, Android SDK 35 and Gradle 8.9. Run `GH_CLIENT_ID=your_client_id gradle :app:assembleDebug`. The public client ID is required for login; never embed a client secret. `python3 scripts/check_tidy.py` checks the [code rules](docs/CODE_RULES.md), as CI does. Enable Device Flow in the GitHub OAuth app. This initial client requires non-expiring access tokens; expired or revoked sessions require sign-in again.
 
 CI builds a debug APK. Private repository access requires the broad OAuth repo scope, requested only when explicitly selected at login. Organization policies may restrict access.
 
