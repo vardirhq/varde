@@ -1,8 +1,6 @@
 package no.vardir.varde.delegation
 
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.jsonText
-import no.vardir.varde.repository.title
 
 /** Keep the selected evidence explicit: a log excerpt is a lead, not a diagnosis. */
 internal fun failureExcerpt(log: String, context: Int = 3, maxLines: Int = 55): String {

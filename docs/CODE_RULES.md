@@ -28,12 +28,13 @@ them by class name, so moving them breaks the manifest or work scheduled on inst
 
 Tests mirror the package of the code they test.
 
-## Size (checked)
+## Size and tidiness (checked)
 
 - A Kotlin file has at most 400 lines. Split by responsibility (the screen, its dialogs, its pure logic) rather than
   arbitrarily.
 - App code lines have at most 160 characters. Tests may exceed this for verbatim GitHub JSON.
 - No tabs or trailing whitespace.
+- No unused imports. Names used only in comments or string text don't count; names in `${…}` templates do.
 
 ## Safety (checked)
 

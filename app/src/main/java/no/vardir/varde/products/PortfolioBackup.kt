@@ -2,7 +2,6 @@ package no.vardir.varde.products
 
 import org.json.JSONObject
 import java.util.Locale
-import no.vardir.varde.github.GitHub
 
 internal fun encodePortfolioBackup(account: String, products: List<Product>): String =
     JSONObject().put("format", "varde-portfolio").put("backupVersion", 1)

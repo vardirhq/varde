@@ -1,13 +1,10 @@
 package no.vardir.varde.products
 
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.buildCreateIssueRequest
 import no.vardir.varde.github.validWorkLink
-import no.vardir.varde.repository.title
-import no.vardir.varde.Varde
 
 class ProductWorkspaceTest {
     @Test fun previousPortfolioKeepsLegacyNotes() {

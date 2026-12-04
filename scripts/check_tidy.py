@@ -20,6 +20,9 @@ FEATURES = {"inbox", "products", "delegation", "repository", "builds", "assist",
 # Classes Android or WorkManager create by name; moving them breaks installed apps or the manifest.
 PINNED = {"InboxCheckWorker": BASE_PACKAGE, "InstallResultReceiver": BASE_PACKAGE, "MainActivity": BASE_PACKAGE}
 
+# Imports used by Kotlin syntax rather than by name: property delegates (`by`) and operators.
+IMPLICIT_USE = {"getValue", "setValue", "provideDelegate", "plus", "minus", "invoke", "contains", "get", "set", "iterator"}
+
 FORBIDDEN = [
     (re.compile(r"\bandroid\.util\.Log\b|\bLog\.[dewiv]\("), "Android logging can leak tokens or private data; show errors in the UI."),
     (re.compile(r"\bprintln\(|\.printStackTrace\("), "No console output; report errors to the person instead."),
@@ -27,6 +30,16 @@ FORBIDDEN = [
     (re.compile(r"\b(TODO|FIXME)\b(?!.*#\d+)"), "TODO and FIXME need an issue reference such as #42."),
     (re.compile(r"\bGlobalScope\b"), "Use a lifecycle-bound scope; GlobalScope work outlives sign-out."),
 ]
+
+
+def code_without_text(text: str) -> str:
+    """Kotlin code with comments and string text removed, keeping expressions from string templates."""
+    templates = " ".join(a or b for a, b in re.findall(r"\$\{([^}]*)\}|\$(\w+)", text))
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+    text = re.sub(r'"""(?:.|\n)*?"""', '""', text)
+    text = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', text)
+    text = re.sub(r"//[^\n]*", " ", text)
+    return text + "\n" + templates
 
 
 def main() -> int:
@@ -53,6 +66,13 @@ def main() -> int:
             for pattern, why in FORBIDDEN:
                 if pattern.search(line) and not line.lstrip().startswith("import"):
                     problems.append(f"{rel}:{number}: {why}")
+        code = code_without_text(re.sub(r"^import .*$", "", text, flags=re.MULTILINE))
+        for number, name in ((n, m.group(1)) for n, line in enumerate(lines, 1)
+                             for m in [re.match(r"^import [\w.]+\.(\w+)(?: as (\w+))?$", line)] if m):
+            alias = re.match(r"^import [\w.]+ as (\w+)$", lines[number - 1])
+            used = alias.group(1) if alias else name
+            if used not in IMPLICIT_USE and not re.search(rf"\b{used}\b", code):
+                problems.append(f"{rel}:{number}: unused import {used}.")
         match = re.search(r"^package ([\w.]+)", text, re.MULTILINE)
         expected = ".".join(path.parent.relative_to(src_root).parts)
         if not match or match.group(1) != expected:

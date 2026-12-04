@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import no.vardir.varde.assist.OnDeviceAssistant
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.delegation.ProductHandover
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.AttentionInbox
@@ -72,6 +71,7 @@ internal fun ProductScreen(
     portfolio: PortfolioStore, repositories: RepositoryState, inbox: AttentionInbox, delegations: DelegationTracker,
     assistant: OnDeviceAssistant, github: GitHubApi, insights: ProductInsights,
     productId: String, focusItem: String? = null, onBack: () -> Unit, onEdit: () -> Unit, onOpenRepo: (Repo, String) -> Unit,
+    onOpenWork: (String) -> Unit,
 ) {
     val product = portfolio.find(productId)
     var confirmDelete by remember { mutableStateOf(false) }
@@ -127,8 +127,9 @@ internal fun ProductScreen(
         }
         portfolio.error?.let { item { Notice("Portfolio unavailable", it, NoticeKind.Error, Modifier.padding(horizontal = ScreenGutter)) } }
         item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductOverview(product) } }
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductRecordCard(product, available, delegations, onOpenWork) } }
         item { Box(Modifier.padding(horizontal = ScreenGutter)) {
-            VardeCard { ProductThisWeek(github, insights, inbox, delegations, repositories, product, available, onOpenRepo) }
+            VardeCard { ProductThisWeek(github, insights, inbox, delegations, repositories, portfolio, product, available, onOpenRepo, onOpenWork) }
         } }
         item {
             OutlinedButton(onClick = { handover = HandoverStart() }, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenGutter)) {

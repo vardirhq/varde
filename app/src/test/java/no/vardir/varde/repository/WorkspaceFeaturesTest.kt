@@ -9,7 +9,6 @@ import no.vardir.varde.delegation.agentBody
 import no.vardir.varde.delegation.agentDeliveries
 import no.vardir.varde.delegation.copilotAssigned
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.HttpFailure
 import no.vardir.varde.github.Repo
 import no.vardir.varde.isNotificationPage

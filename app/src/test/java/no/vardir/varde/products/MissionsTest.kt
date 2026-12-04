@@ -11,7 +11,6 @@ import no.vardir.varde.delegation.label
 import no.vardir.varde.inbox.AttentionKind
 import no.vardir.varde.inbox.attentionReason
 import no.vardir.varde.repository.title
-import no.vardir.varde.Varde
 
 class MissionsTest {
     private val at = "2026-12-01T10:00:00Z"

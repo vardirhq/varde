@@ -29,12 +29,10 @@ import no.vardir.varde.BuildConfig
 import no.vardir.varde.NotificationPrefs
 import no.vardir.varde.SyncInfo
 import no.vardir.varde.SyncStatus
-import no.vardir.varde.Varde
 import no.vardir.varde.VardeNotifications
 import no.vardir.varde.assist.ModelStatus
 import no.vardir.varde.assist.OnDeviceAssistant
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.products.PortfolioBackupControls
 import no.vardir.varde.products.PortfolioStore
 import no.vardir.varde.repository.RepositoryState

@@ -3,8 +3,6 @@ package no.vardir.varde.inbox
 import java.time.Duration
 import java.time.Instant
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
-import no.vardir.varde.repository.Workflow
 import no.vardir.varde.repository.title
 
 /** Why something is in the inbox. Declaration order is urgency: earlier kinds win when one item has several. */
@@ -49,8 +47,8 @@ internal fun attentionReason(kind: AttentionKind): String = when (kind) {
 
 /** How the inbox is ordered, shown on request so the order is never a mystery. */
 internal const val InboxOrderExplanation = "Sections go from most to least urgent: failing builds, review requests, your pull requests, " +
-    "mentions, decisions and validation waiting for you, delegated work, then assigned work. Within a section, the most recently " +
-    "updated comes first. Nothing is scored: an item is here because of the GitHub query or local record named on its card."
+    "mentions, your records (quiet focused products, open decisions, missions to validate), delegated work, then assigned work. " +
+    "Within a section, the most recently updated comes first. Nothing is scored: an item is here because of the GitHub query or local record named on its card."
 
 internal enum class InboxSection(val title: String) {
     Failing("Failing"), Review("Waiting for your review"), Yours("Your pull requests"), Mentioned("Mentioned"), Assigned("Assigned to you"),

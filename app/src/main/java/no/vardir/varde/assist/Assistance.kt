@@ -1,6 +1,5 @@
 package no.vardir.varde.assist
 
-import no.vardir.varde.Varde
 import no.vardir.varde.repository.title
 
 /*

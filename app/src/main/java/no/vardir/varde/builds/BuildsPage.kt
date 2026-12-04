@@ -17,8 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import no.vardir.varde.Varde
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.relativeAge
@@ -168,6 +166,12 @@ internal fun InstallBuildDialog(github: GitHubApi, source: BuildSource, onDismis
     DisposableEffect(Unit) { onDispose { dir.deleteRecursively() } }
     LaunchedEffect(Unit) { ApkInstaller.outcome = null }
     val outcome = ApkInstaller.outcome
+    var identity by remember { mutableStateOf<ApkIdentity?>(null) }
+    // Remembered so a validation recorded later names the exact build.
+    LaunchedEffect(outcome) {
+        if (outcome == InstallOutcome.Installed && step == InstallStep.Installing)
+            InstalledBuilds.record(context, installedBuild(source, identity, java.time.Instant.now().toString()))
+    }
     fun close() { ApkInstaller.outcome = null; onDismiss() }
     fun start() {
         scope.launch {
@@ -186,10 +190,11 @@ internal fun InstallBuildDialog(github: GitHubApi, source: BuildSource, onDismis
                     download.delete()
                     apk to name
                 } else download to null
-                val identity = withContext(Dispatchers.IO) { ApkInstaller.identify(context, apk) }
+                val found = withContext(Dispatchers.IO) { ApkInstaller.identify(context, apk) }
                     ?: throw IllegalStateException("The file isn't an app Android can read.")
                 onFoundApk()
-                step = InstallStep.Ready(apk, identity, inside)
+                identity = found
+                step = InstallStep.Ready(apk, found, inside)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { step = InstallStep.Failed(e.message ?: "The download failed.") }
         }

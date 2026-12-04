@@ -12,7 +12,6 @@ import org.json.JSONObject
 import no.vardir.varde.github.RateLimited
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.Unauthorized
-import no.vardir.varde.repository.Workflow
 import no.vardir.varde.github.jsonText
 import no.vardir.varde.github.pathPart
 import no.vardir.varde.github.repoApi

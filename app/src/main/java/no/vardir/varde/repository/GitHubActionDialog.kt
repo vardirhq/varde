@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import no.vardir.varde.Varde
 import no.vardir.varde.assist.AssistButton
 import no.vardir.varde.assist.AssistResult
 import no.vardir.varde.assist.GeneratedNote

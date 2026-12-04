@@ -3,7 +3,6 @@ package no.vardir.varde.repository
 import org.json.JSONArray
 import org.json.JSONObject
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.ui.StatusLabel
 import no.vardir.varde.ui.StatusTone
 import no.vardir.varde.ui.ciStatus

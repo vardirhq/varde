@@ -23,7 +23,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.AttentionItem
 import no.vardir.varde.inbox.InboxScreen
@@ -98,7 +97,7 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
             InboxScreen(vm, vm.user, vm.inbox, repositories, portfolio, vm.delegations, vm.dismissed, onDelegationsChanged = vm::refreshDelegations,
                 onOpenItem = openAttention, onOpenPull = { repoId, number -> nav.navigate(RepositoryRoute(repoId,
                         "pull:$number")) }, onOpenProduct = { nav.navigate(ProductRoute(it.id)) },
-                onOpenWork = { productId, itemId -> nav.navigate(ProductRoute(productId, itemId)) },
+                onOpenWork = { productId, itemId -> nav.navigate(ProductRoute(productId, itemId.ifBlank { null })) },
                 onShowProducts = { nav.switchTab(ProductsRoute) })
         }
         composable<ProductsRoute> {
@@ -116,7 +115,7 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
             ProductScreen(portfolio, repositories, vm.inbox, vm.delegations, vm.assistant, vm.github, vm.insights, route.productId, route.itemId,
                     onBack = { nav.popBackStack() },
                 onEdit = { nav.navigate(ProductEditRoute(route.productId, isNew = false)) },
-                onOpenRepo = openRepo)
+                onOpenRepo = openRepo, onOpenWork = { itemId -> nav.navigate(ProductRoute(route.productId, itemId)) })
         }
         composable<ProductEditRoute> { backStack ->
             val route = backStack.toRoute<ProductEditRoute>()

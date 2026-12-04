@@ -42,7 +42,9 @@ internal data class Product(
     val ideas: String = "",
     val repositoryIds: List<Long> = emptyList(),
     val focused: Boolean = false,
-    val work: List<WorkItem> = emptyList()
+    val work: List<WorkItem> = emptyList(),
+    /** The requirements its release readiness checks; null means [DefaultReleaseChecks]. */
+    val releaseChecks: Set<ReleaseCheck>? = null,
 )
 
 internal fun encodeProducts(products: List<Product>): String {
@@ -54,7 +56,8 @@ internal fun encodeProducts(products: List<Product>): String {
         p.work.forEach { w -> work.put(encodeWorkItem(w)) }
         array.put(JSONObject().put("work", work).put("id", p.id).put("name", p.name).put("description", p.description)
             .put("stage", p.stage).put("priority", p.priority).put("next", p.next)
-            .put("milestones", p.milestones).put("ideas", p.ideas).put("repositories", ids).put("focused", p.focused))
+            .put("milestones", p.milestones).put("ideas", p.ideas).put("repositories", ids).put("focused", p.focused)
+            .put("releaseChecks", p.releaseChecks?.let { checks -> JSONArray().apply { checks.forEach { put(it.name) } } } ?: JSONObject.NULL))
     }
     return JSONObject().put("version", 3).put("products", array).toString()
 }
@@ -76,7 +79,10 @@ internal fun decodeProducts(raw: String): List<Product> {
             priority = p.optString("priority", "Normal"), next = p.optString("next", ""),
             milestones = p.optString("milestones", ""), ideas = p.optString("ideas", ""),
             repositoryIds = (0 until ids.length()).map { ids.getLong(it) }.distinct(),
-            focused = p.optBoolean("focused", false), work = items
+            focused = p.optBoolean("focused", false), work = items,
+            // Names this version doesn't know (from a newer Varde) are skipped rather than failing the whole portfolio.
+            releaseChecks = p.optJSONArray("releaseChecks")?.let { a ->
+                (0 until a.length()).mapNotNull { i -> ReleaseCheck.entries.firstOrNull { it.name == a.optString(i) } }.toSet() },
         )
     }
     require(products.all { it.id.isNotBlank() && it.name.isNotBlank() } &&

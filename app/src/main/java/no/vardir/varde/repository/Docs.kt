@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.ui.NavRow
 import no.vardir.varde.ui.Notice
 import no.vardir.varde.ui.NoticeKind

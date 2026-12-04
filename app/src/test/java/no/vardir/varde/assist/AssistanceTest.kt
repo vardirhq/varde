@@ -4,8 +4,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
-import no.vardir.varde.github.GitHub
-import no.vardir.varde.repository.Release
 
 class AssistanceTest {
     private class FakeModel(val limit: Int = 4000, val reply: (String) -> String) : TextModel {

@@ -14,6 +14,8 @@ data class DeviceCode(val code: String, val userCode: String, val interval: Long
 data class Repo(
     val id: Long, val name: String, val owner: String, val description: String, val archived: Boolean, val privateRepo: Boolean,
     val url: String, val defaultBranch: String = "",
+    /** GitHub's ISO-8601 time of the last push to any branch; blank when unknown. */
+    val pushedAt: String = "",
 )
 class Unauthorized : Exception("GitHub session expired. Sign in again.")
 
@@ -301,7 +303,7 @@ class GitHub(private val clientId: String, private val apiBase: String = "https:
             val item = data.getJSONObject(i)
             Repo(item.getLong("id"), item.getString("name"), item.getJSONObject("owner").getString("login"),
                 if (item.isNull("description")) "" else item.optString("description"), item.optBoolean("archived"), item.optBoolean("private"),
-                item.getString("html_url"), jsonText(item, "default_branch"))
+                item.getString("html_url"), jsonText(item, "default_branch"), jsonText(item, "pushed_at"))
         }.distinctBy { it.id }
     }
 }

@@ -3,7 +3,6 @@ package no.vardir.varde.delegation
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.Unauthorized
 import no.vardir.varde.github.CachedResponse

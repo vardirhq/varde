@@ -10,10 +10,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import no.vardir.varde.builds.InstalledBuilds
+import no.vardir.varde.builds.describeBuild
 import java.util.UUID
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.repository.title
@@ -57,7 +58,8 @@ internal fun ProductWork(
             onUncertain = { uncertainIssues = uncertainIssues + d.item.id }, onCreated = { url ->
                 portfolio.save(product.copy(work = product.work.map { if (it.id == d.item.id) it.copy(url = url) else it }))
             })
-        is WorkDialog.Note -> NoteDialog(d.validation, onCancel = { dialog = null }) { kind, text ->
+        is WorkDialog.Note -> NoteDialog(d.validation, d.item.repoId?.let { InstalledBuilds.find(context, it) }?.let(::describeBuild),
+            onCancel = { dialog = null }) { kind, text ->
             if (update(d.item.withNote(kind, text, now()))) dialog = null
         }
         is WorkDialog.Decide -> DecisionDialog(d.item, onCancel = { dialog = null }) { option, rationale ->

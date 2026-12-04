@@ -21,7 +21,6 @@ import no.vardir.varde.assist.DraftedNote
 import no.vardir.varde.assist.GeneratedNote
 import no.vardir.varde.assist.OnDeviceAssistant
 import no.vardir.varde.assist.draftBrief
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.AttentionInbox

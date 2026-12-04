@@ -6,7 +6,6 @@ import org.junit.Test
 import no.vardir.varde.github.RateLimited
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.pathPart
-import no.vardir.varde.repository.title
 
 class AttentionFeedTest {
     private val repo = Repo(42, "demo", "owner", "", false, false, "https://github.com/owner/demo")

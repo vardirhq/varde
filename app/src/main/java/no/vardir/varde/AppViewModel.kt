@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import no.vardir.varde.assist.MlKitTextModel
 import no.vardir.varde.assist.OnDeviceAssistant
 import no.vardir.varde.delegation.DelegationTracker
+import no.vardir.varde.builds.InstalledBuilds
 import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.ResponseCache
@@ -159,7 +160,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Sy
     }
 
     private fun reset() {
-        BackgroundChecks.cancel(appContext); notifications.forgetAccounts(); ResponseCache.clearAll(appContext)
+        BackgroundChecks.cancel(appContext); notifications.forgetAccounts(); ResponseCache.clearAll(appContext); InstalledBuilds.clear(appContext)
         delegationJob?.cancel(); inbox.clear(); insights.clear(); delegations.clear(); dismissed.clear(); repositories.clear(); portfolio.clear()
         store.clear(); token = null; signedIn = false; user = ""
     }

@@ -7,8 +7,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import no.vardir.varde.Varde
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.RateLimited
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.Unauthorized

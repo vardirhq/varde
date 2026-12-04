@@ -14,7 +14,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.AttentionInbox
@@ -22,7 +21,6 @@ import no.vardir.varde.inbox.AttentionKind
 import no.vardir.varde.inbox.attentionRoute
 import no.vardir.varde.inbox.mergeAttention
 import no.vardir.varde.inbox.relativeAge
-import no.vardir.varde.repository.Release
 import no.vardir.varde.repository.RepositoryState
 import no.vardir.varde.repository.WorkspacePage
 import no.vardir.varde.repository.title
@@ -40,7 +38,7 @@ import no.vardir.varde.ui.StatusTone
 @Composable
 internal fun ProductThisWeek(
     github: GitHubApi, insights: ProductInsights, inbox: AttentionInbox, delegations: DelegationTracker, repositories: RepositoryState,
-    product: Product, repos: List<Repo>, onOpenRepo: (Repo, String) -> Unit,
+    portfolio: PortfolioStore, product: Product, repos: List<Repo>, onOpenRepo: (Repo, String) -> Unit, onOpenWork: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
@@ -105,7 +103,20 @@ internal fun ProductThisWeek(
                 }
             }
         }
-        if (repos.isNotEmpty()) ReleaseReadiness(github, repos, onOpenRepo)
+        ReleaseReadiness(github, repos, onOpenRepo) { readiness ->
+            // Requirements are checked against the repositories whose readiness is loaded (the first 12).
+            val feedComplete = !inbox.feedLoading && !inbox.feedIncomplete
+            val results = assessRelease(product, repos.take(12), readiness, if (feedComplete) inbox.feedItems else null,
+                delegations::find, delegations.statuses)
+            ReleaseRequirementsView(product, results, editable = portfolio.error == null,
+                onSave = { checks -> portfolio.find(product.id)?.let { portfolio.save(it.copy(releaseChecks = checks)) } },
+                onAction = { action ->
+                    when (action) {
+                        is ReleaseAction.OpenRepo -> repo(action.repoId)?.let { onOpenRepo(it, action.route) }
+                        is ReleaseAction.OpenWork -> onOpenWork(action.itemId)
+                    }
+                })
+        }
     }
 }
 
@@ -120,7 +131,9 @@ private fun WeekGroup(title: String, count: Int, tone: StatusTone, content: @Com
 
 /** Each repository's unreleased commits and default-branch checks; tapping one opens its Releases page. */
 @Composable
-private fun ReleaseReadiness(github: GitHubApi, repos: List<Repo>, onOpenRepo: (Repo, String) -> Unit) {
+private fun ReleaseReadiness(
+    github: GitHubApi, repos: List<Repo>, onOpenRepo: (Repo, String) -> Unit, requirements: @Composable (Map<Long, RepoReadiness>) -> Unit,
+) {
     var readiness by remember(repos) { mutableStateOf<Map<Long, RepoReadiness>>(emptyMap()) }
     LaunchedEffect(repos) {
         for (repo in repos.take(12)) {
@@ -129,7 +142,7 @@ private fun ReleaseReadiness(github: GitHubApi, repos: List<Repo>, onOpenRepo: (
             readiness = readiness + (repo.id to r)
         }
     }
-    Text("Release readiness", Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+    if (repos.isNotEmpty()) Text("Release readiness", Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold)
     repos.take(12).forEach { repo ->
         val r = readiness[repo.id]
@@ -139,6 +152,7 @@ private fun ReleaseReadiness(github: GitHubApi, repos: List<Repo>, onOpenRepo: (
     }
     if (repos.size > 12) Text("Showing the first 12 repositories.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    requirements(readiness)
 }
 
 private fun readinessBadge(r: RepoReadiness): String = when (readinessTone(r)) {
