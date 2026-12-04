@@ -30,6 +30,24 @@ data class AttentionItem(
     val alsoKinds: Set<AttentionKind> = emptySet(),
 )
 
+/** Why an item is in the inbox, in words, from the GitHub query that found it. */
+internal fun attentionReason(kind: AttentionKind): String = when (kind) {
+    AttentionKind.ChecksFailing -> "Checks are failing on this open pull request."
+    AttentionKind.WorkflowFailed -> "The latest run of this workflow on the default branch failed."
+    AttentionKind.ChangesRequested -> "A reviewer requested changes on your pull request."
+    AttentionKind.ReviewRequested -> "Your review was requested."
+    AttentionKind.Approved -> "Your pull request is approved; merge it or say what's left."
+    AttentionKind.Mentioned -> "You were mentioned in the last 14 days."
+    AttentionKind.AssignedPullRequest -> "This pull request is assigned to you."
+    AttentionKind.AssignedIssue -> "This issue is assigned to you."
+    AttentionKind.OpenPullRequest -> "You have this pull request open."
+}
+
+/** How the inbox is ordered, shown on request so the order is never a mystery. */
+internal const val InboxOrderExplanation = "Sections go from most to least urgent: failing builds, review requests, your pull requests, " +
+    "mentions, decisions and validation waiting for you, delegated work, then assigned work. Within a section, the most recently " +
+    "updated comes first. Nothing is scored: an item is here because of the GitHub query or local record named on its card."
+
 internal enum class InboxSection(val title: String) {
     Failing("Failing"), Review("Waiting for your review"), Yours("Your pull requests"), Mentioned("Mentioned"), Assigned("Assigned to you"),
 }

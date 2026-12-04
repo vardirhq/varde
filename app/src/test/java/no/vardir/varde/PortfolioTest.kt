@@ -13,7 +13,7 @@ class PortfolioTest {
     }
     @Test fun unknownVersionFailsInsteadOfOverwritingData() {
         assertThrows(IllegalArgumentException::class.java) {
-            decodeProducts("""{"version":3,"products":[]}""")
+            decodeProducts("""{"version":4,"products":[]}""")
         }
     }
     @Test fun moveHonorsBoundariesAndPreservesUnavailableRepositories() {

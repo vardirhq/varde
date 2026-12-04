@@ -25,7 +25,7 @@ import java.util.Calendar
 internal fun InboxScreen(
     sync: SyncInfo, user: String, inbox: AttentionInbox, repositories: RepositoryState, portfolio: PortfolioStore,
     delegations: DelegationTracker, dismissed: DismissedItems, onDelegationsChanged: () -> Unit, onOpenItem: (AttentionItem) -> Unit, onOpenPull: (Long, Int) -> Unit,
-    onOpenProduct: (Product) -> Unit, onShowProducts: () -> Unit,
+    onOpenProduct: (Product) -> Unit, onOpenWork: (String, String) -> Unit, onShowProducts: () -> Unit,
 ) {
     val delegated = inboxDelegations(delegations)
     // A tracked pull request is shown once, under Delegated, with its delegation status.
@@ -33,13 +33,15 @@ internal fun InboxScreen(
     val allSections = inboxSections(inbox.items(repositories.excluded).filterNot { it.url in trackedPulls })
     val sections = allSections.map { (s, entries) -> s to entries.filterNot { isDismissed(it, dismissed.keys) } }.filter { it.second.isNotEmpty() }
     val hiddenCount = allSections.sumOf { it.second.size } - sections.sumOf { it.second.size }
-    val count = sections.sumOf { it.second.size } + delegated.count { it.second?.stage?.needsYou == true }
+    val local = localAttention(portfolio.products, delegations::find, delegations.statuses)
+    val count = sections.sumOf { it.second.size } + delegated.count { it.second?.stage?.needsYou == true } + local.size
     // Expire dismissals whose items are gone, but only after a complete load, so a partial one can't resurface items.
     val complete = inbox.assignedLoaded && !inbox.feedLoading && !inbox.feedIncomplete && sync.snapshotTime == null
     LaunchedEffect(complete, inbox.feedItems, inbox.assigned) { if (complete) dismissed.expire(inbox.items(repositories.excluded)) }
     var undo by remember { mutableStateOf<List<AttentionItem>?>(null) }
     fun dismiss(items: List<AttentionItem>) { dismissed.dismiss(items); undo = items }
     var openDelegation by remember { mutableStateOf<String?>(null) }
+    var explainOrder by remember { mutableStateOf(false) }
     openDelegation?.let { id -> delegations.find(id) }?.let { d ->
         val id = d.id
         DelegationDialog(d, delegations.statuses[id], canOpen = repositories.included.any { it.id == d.repoId },
@@ -57,9 +59,11 @@ internal fun InboxScreen(
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = ScreenGutter), verticalAlignment = Alignment.CenterVertically) {
                 SectionHeader("Needs attention", Modifier.weight(1f))
+                TextButton(onClick = { explainOrder = !explainOrder }) { Text(if (explainOrder) "Hide order" else "Why this order?") }
                 TextButton(onClick = sync::refresh, enabled = !sync.busy) { Text("Refresh") }
             }
         }
+        if (explainOrder) item { Notice("How the inbox is ordered", InboxOrderExplanation, modifier = Modifier.padding(horizontal = ScreenGutter)) }
         if (inbox.feedLoading) item { Notice("Checking repositories…", "Looking for review requests, failing checks and workflows.",
             modifier = Modifier.padding(horizontal = ScreenGutter)) }
         if (inbox.feedIncomplete) item { Notice("Some items may be missing",
@@ -69,7 +73,7 @@ internal fun InboxScreen(
             inbox.assignedError != null -> null
             !inbox.assignedLoaded && sync.busy -> "Loading assigned work" to "Checking GitHub for open issues and pull requests assigned to you."
             !inbox.assignedLoaded -> "Assigned work not loaded" to "Refresh to check GitHub for assigned work."
-            count == 0 && delegated.isEmpty() && !inbox.feedLoading && !inbox.feedIncomplete -> "You're all caught up" to "Review requests, failing checks, reviews of your pull requests, mentions and assigned work will appear here."
+            count == 0 && delegated.isEmpty() && local.isEmpty() && !inbox.feedLoading && !inbox.feedIncomplete -> "You're all caught up" to "Review requests, failing checks, reviews of your pull requests, mentions and assigned work will appear here."
             else -> null
         }
         inbox.assignedError?.let { item { Notice("Couldn't load assigned work", it, NoticeKind.Error, Modifier.padding(horizontal = ScreenGutter)) } }
@@ -81,7 +85,10 @@ internal fun InboxScreen(
         // Delegated work sits after review requests and before assigned work.
         val delegatedAt = sections.indexOfFirst { it.first == InboxSection.Assigned }.let { if (it < 0) sections.size else it }
         sections.forEachIndexed { index, (section, entries) ->
-            if (index == delegatedAt) delegatedSection(delegated, delegations, now) { openDelegation = it }
+            if (index == delegatedAt) {
+                localSection(local, onOpenWork)
+                delegatedSection(delegated, delegations, now) { openDelegation = it }
+            }
             item(key = "section:${section.name}") {
                 Text("${section.title} · ${entries.size}", Modifier.padding(horizontal = ScreenGutter).padding(top = 4.dp)
                     .semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,7 +107,10 @@ internal fun InboxScreen(
                 }
             }
         }
-        if (delegatedAt == sections.size) delegatedSection(delegated, delegations, now) { openDelegation = it }
+        if (delegatedAt == sections.size) {
+            localSection(local, onOpenWork)
+            delegatedSection(delegated, delegations, now) { openDelegation = it }
+        }
         if (hiddenCount > 0) item(key = "hidden") {
             TextButton(onClick = { val all = allSections.flatMap { it.second }.filter { isDismissed(it, dismissed.keys) }; dismissed.restore(all); undo = null },
                 modifier = Modifier.padding(horizontal = ScreenGutter - 8.dp)) { Text("Show $hiddenCount dismissed") }
@@ -167,6 +177,7 @@ private fun AttentionCard(entry: AttentionItem, now: java.time.Instant, modifier
                 }
                 Text(entry.repository, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(attentionReason(entry.kind), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusBadge(StatusLabel(tone, entry.kind.label))
                     entry.alsoKinds.sortedBy { it.ordinal }.forEach { Tag(it.label) }
@@ -181,6 +192,29 @@ private fun spokenAge(age: String): String {
     val n = age.takeWhile { it.isDigit() }
     val unit = when (age.drop(n.length)) { "m" -> "minute"; "h" -> "hour"; "d" -> "day"; "w" -> "week"; "mo" -> "month"; else -> return age }
     return "$n $unit" + if (n == "1") "" else "s"
+}
+
+/** Open decisions and missions waiting for validation, from the local portfolio. */
+private fun LazyListScope.localSection(local: List<LocalAttention>, onOpen: (String, String) -> Unit) {
+    if (local.isEmpty()) return
+    item(key = "section:local") {
+        Text("Decisions & validation · ${local.size}", Modifier.padding(horizontal = ScreenGutter).padding(top = 4.dp).semantics { heading() },
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    items(local, key = { "local:${it.productId}:${it.itemId}" }) { entry ->
+        VardeCard(Modifier.padding(horizontal = ScreenGutter), onClick = { onOpen(entry.productId, entry.itemId) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(entry.product, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(entry.reason, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    StatusBadge(StatusLabel(entry.tone, entry.label))
+                }
+                Chevron()
+            }
+        }
+    }
 }
 
 private fun LazyListScope.delegatedSection(

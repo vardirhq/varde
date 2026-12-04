@@ -64,7 +64,8 @@ internal class DelegationTracker(context: Context) {
             for (d in active.take(25)) {
                 val (updated, status) = checkDelegation(d, findRepo(d.repoId), load)
                 statuses = statuses + (d.id to status)
-                val next = if (status.stage.finished) updated.copy(done = true) else updated
+                val next = if (status.stage.finished) updated.copy(done = true,
+                    outcome = if (status.stage == DelegationStage.Merged) "merged" else "closed") else updated
                 // Skip the write if the delegation was linked, finished or removed while GitHub was being checked.
                 if (next != d && find(d.id) == d) update(next)
             }

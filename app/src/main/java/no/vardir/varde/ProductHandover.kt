@@ -19,12 +19,15 @@ import org.json.JSONObject
 @Composable
 internal fun ProductHandover(
     github: GitHubApi, inbox: AttentionInbox, repositories: RepositoryState, delegations: DelegationTracker, assistant: OnDeviceAssistant,
-    product: Product, repos: List<Repo>, onClose: () -> Unit) {
+    product: Product, repos: List<Repo>, start: HandoverStart, onTracked: (Delegation) -> Unit, onClose: () -> Unit) {
+    val mission = start.mission
+    val missionRepo = repos.firstOrNull { it.id == mission?.repoId }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var selected by remember { mutableStateOf(repos.map { it.id }.toSet()) }
-    var request by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(missionRepo?.let { setOf(it.id) } ?: repos.map { it.id }.toSet()) }
+    // A mission's handover starts from its objective, criteria and history; the text stays editable.
+    var request by remember { mutableStateOf(mission?.let { missionRequest(it, delegations::find, start.followUp) }.orEmpty()) }
     var draft by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -32,7 +35,7 @@ internal fun ProductHandover(
     var drafting by remember { mutableStateOf(false) }
     var beforeDraft by remember { mutableStateOf<String?>(null) }
     var draftNote by remember { mutableStateOf<String?>(null) }
-    var trackRepoId by remember { mutableStateOf(repos.firstOrNull()?.id) }
+    var trackRepoId by remember { mutableStateOf(missionRepo?.id ?: repos.firstOrNull()?.id) }
     var trackMenu by remember { mutableStateOf(false) }
     var tracked by remember { mutableStateOf(false) }
     val trackingId = remember { newTrackingId() }
@@ -41,11 +44,12 @@ internal fun ProductHandover(
     fun record() {
         val target = trackRepo
         if (!track || tracked || target == null) return
-        val title = request.lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }?.take(100) ?: product.name
-        tracked = delegations.add(Delegation(trackingId, target.id, "${target.owner}/${target.name}", title, java.time.Instant.now().toString()))
-        if (!tracked) error = "Couldn't save tracking. The brief is unchanged."
+        val title = mission?.title?.take(100) ?: request.lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }?.take(100) ?: product.name
+        val delegation = Delegation(trackingId, target.id, "${target.owner}/${target.name}", title, java.time.Instant.now().toString())
+        tracked = delegations.add(delegation)
+        if (tracked) onTracked(delegation) else error = "Couldn't save tracking. The brief is unchanged."
     }
-    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text("Product handover") },
+    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text(if (mission != null) "Mission handover" else "Product handover") },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (draft == null) {
@@ -57,7 +61,7 @@ internal fun ProductHandover(
                             Text("${repo.owner}/${repo.name}", Modifier.padding(top = 14.dp))
                         }
                     }
-                    OutlinedTextField(request, { request = it; beforeDraft = null; draftNote = null }, label = { Text("Task and acceptance criteria") }, minLines = 3)
+                    OutlinedTextField(request, { request = it; beforeDraft = null; draftNote = null }, label = { Text("Task and acceptance criteria") }, minLines = if (mission != null) 6 else 3)
                     // Context is the product's own notes and open work; repository instructions are added later, verbatim.
                     if (assistant.ready) AssistButton("Draft task and criteria", drafting, enabled = request.isNotBlank() && !busy) {
                         drafting = true
@@ -79,7 +83,8 @@ internal fun ProductHandover(
                     }
                     draftNote?.let { note -> GeneratedNote(note, beforeDraft?.let { previous -> { request = previous; beforeDraft = null; draftNote = null } }) }
                     TrackOption(track, enabled = delegations.error == null && trackRepo != null,
-                        detail = "Adds a tracking ID for the agent to put in its pull request, then follows it in the Inbox.") { track = it }
+                        detail = "Adds a tracking ID for the agent to put in its pull request, then follows it in the Inbox" +
+                            if (mission != null) " and on this mission." else ".") { track = it }
                     if (track && trackRepo != null && selected.size > 1) Box {
                         OutlinedButton(onClick = { trackMenu = true }) { Text("Pull request expected in ${trackRepo.name}") }
                         DropdownMenu(expanded = trackMenu, onDismissRequest = { trackMenu = false }) {

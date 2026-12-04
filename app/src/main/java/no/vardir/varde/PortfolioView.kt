@@ -51,11 +51,11 @@ internal fun ProductsScreen(
 internal fun ProductScreen(
     portfolio: PortfolioStore, repositories: RepositoryState, inbox: AttentionInbox, delegations: DelegationTracker,
     assistant: OnDeviceAssistant, github: GitHubApi, insights: ProductInsights,
-    productId: String, onBack: () -> Unit, onEdit: () -> Unit, onOpenRepo: (Repo, String) -> Unit,
+    productId: String, focusItem: String? = null, onBack: () -> Unit, onEdit: () -> Unit, onOpenRepo: (Repo, String) -> Unit,
 ) {
     val product = portfolio.find(productId)
     var confirmDelete by remember { mutableStateOf(false) }
-    var showHandover by remember { mutableStateOf(false) }
+    var handover by remember { mutableStateOf<HandoverStart?>(null) }
     var menu by remember { mutableStateOf(false) }
     if (product == null) {
         Column(Modifier.fillMaxSize()) {
@@ -66,7 +66,17 @@ internal fun ProductScreen(
     }
     val available = product.repositoryIds.mapNotNull { id -> repositories.included.firstOrNull { it.id == id } }
     val missing = product.repositoryIds.size - available.size
-    if (showHandover) ProductHandover(github, inbox, repositories, delegations, assistant, product, available) { showHandover = false }
+    handover?.let { start ->
+        ProductHandover(github, inbox, repositories, delegations, assistant, product, available, start, onClose = { handover = null },
+            onTracked = { d ->
+                // Read the product again: it may have changed while the brief was being prepared.
+                val mission = start.mission ?: return@ProductHandover
+                portfolio.find(product.id)?.let { current ->
+                    portfolio.save(current.copy(work = current.work.map {
+                        if (it.id == mission.id) it.withDelegation(d.id, d.repository, d.createdAt) else it }))
+                }
+            })
+    }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
         title = { Text("Delete ${product.name}?") },
         text = { Text("This removes the local product, notes, and milestones. GitHub repositories are unchanged.") },
@@ -101,11 +111,11 @@ internal fun ProductScreen(
             VardeCard { ProductThisWeek(github, insights, inbox, delegations, repositories, product, available, onOpenRepo) }
         } }
         item {
-            OutlinedButton(onClick = { showHandover = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenGutter)) {
+            OutlinedButton(onClick = { handover = HandoverStart() }, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenGutter)) {
                 Text("Prepare agent handover")
             }
         }
-        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductWork(portfolio, github, product, available) } }
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductWork(portfolio, github, delegations, product, available, focusItem) { handover = it } } }
         item { SectionHeader("Repositories", Modifier.padding(horizontal = ScreenGutter)) }
         if (available.isEmpty()) item { Notice("No visible repositories linked", "Edit the product to link repositories.",
             modifier = Modifier.padding(horizontal = ScreenGutter)) }

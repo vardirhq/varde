@@ -76,6 +76,7 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
         composable<InboxRoute> {
             InboxScreen(vm, vm.user, vm.inbox, repositories, portfolio, vm.delegations, vm.dismissed, onDelegationsChanged = vm::refreshDelegations,
                 onOpenItem = openAttention, onOpenPull = { repoId, number -> nav.navigate(RepositoryRoute(repoId, "pull:$number")) }, onOpenProduct = { nav.navigate(ProductRoute(it.id)) },
+                onOpenWork = { productId, itemId -> nav.navigate(ProductRoute(productId, itemId)) },
                 onShowProducts = { nav.switchTab(ProductsRoute) })
         }
         composable<ProductsRoute> {
@@ -90,7 +91,7 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
         composable<RepoVisibilityRoute> { RepoVisibilityScreen(repositories, onBack = { nav.popBackStack() }) }
         composable<ProductRoute> { backStack ->
             val route = backStack.toRoute<ProductRoute>()
-            ProductScreen(portfolio, repositories, vm.inbox, vm.delegations, vm.assistant, vm.github, vm.insights, route.productId, onBack = { nav.popBackStack() },
+            ProductScreen(portfolio, repositories, vm.inbox, vm.delegations, vm.assistant, vm.github, vm.insights, route.productId, route.itemId, onBack = { nav.popBackStack() },
                 onEdit = { nav.navigate(ProductEditRoute(route.productId, isNew = false)) },
                 onOpenRepo = openRepo)
         }

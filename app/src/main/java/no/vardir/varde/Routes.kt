@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
 @Serializable internal data object ReposRoute
 @Serializable internal data object SettingsRoute
 @Serializable internal data object RepoVisibilityRoute
-@Serializable internal data class ProductRoute(val productId: String)
+/** [itemId] expands one mission or decision, when opened from the Inbox. */
+@Serializable internal data class ProductRoute(val productId: String, val itemId: String? = null)
 @Serializable internal data class ProductEditRoute(val productId: String, val isNew: Boolean)
 /** [page] uses the workspace page vocabulary ("overview", "pull:12", "run:34", "files:src"). */
 @Serializable internal data class RepositoryRoute(val repoId: Long, val page: String = "overview")
