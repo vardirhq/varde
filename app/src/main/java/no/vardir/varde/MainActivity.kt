@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import no.vardir.varde.ui.VardeTheme
 
 class MainActivity : ComponentActivity() {
     /** Repository page requested by a notification, waiting to be opened. */

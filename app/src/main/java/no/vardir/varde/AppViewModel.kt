@@ -9,6 +9,21 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import no.vardir.varde.assist.MlKitTextModel
+import no.vardir.varde.assist.OnDeviceAssistant
+import no.vardir.varde.delegation.DelegationTracker
+import no.vardir.varde.github.GitHub
+import no.vardir.varde.github.GitHubApi
+import no.vardir.varde.github.ResponseCache
+import no.vardir.varde.github.SessionGitHub
+import no.vardir.varde.github.TokenStore
+import no.vardir.varde.github.Unauthorized
+import no.vardir.varde.inbox.assignedWork
+import no.vardir.varde.inbox.AttentionInbox
+import no.vardir.varde.inbox.DismissedItems
+import no.vardir.varde.products.PortfolioStore
+import no.vardir.varde.products.ProductInsights
+import no.vardir.varde.repository.RepositoryState
 
 /** Account-wide sync state that tab screens show and can trigger. */
 internal interface SyncInfo {
@@ -36,7 +51,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Sy
     override var busy by mutableStateOf(false); private set
     override var error by mutableStateOf<String?>(null); private set
 
-    internal val github: GitHubApi = SessionGitHub(ResponseCache.workspace(application.applicationContext), client, ::sessionExpired) { token?.let { user to it } }
+    internal val github: GitHubApi = SessionGitHub(ResponseCache.workspace(application.applicationContext), client,
+            ::sessionExpired) { token?.let { user to it } }
     internal val repositories = RepositoryState(application.applicationContext, onVisibilityChanged = ::restartFeed)
     internal val portfolio = PortfolioStore(application.applicationContext)
     internal val inbox = AttentionInbox(viewModelScope)

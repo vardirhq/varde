@@ -22,6 +22,27 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import no.vardir.varde.delegation.label
+import no.vardir.varde.github.GitHub
+import no.vardir.varde.github.Repo
+import no.vardir.varde.inbox.AttentionItem
+import no.vardir.varde.inbox.InboxScreen
+import no.vardir.varde.inbox.attentionRoute
+import no.vardir.varde.products.Product
+import no.vardir.varde.products.ProductEditor
+import no.vardir.varde.products.ProductScreen
+import no.vardir.varde.products.ProductsScreen
+import no.vardir.varde.repository.ReposScreen
+import no.vardir.varde.repository.RepositoryWorkspace
+import no.vardir.varde.repository.title
+import no.vardir.varde.settings.RepoVisibilityScreen
+import no.vardir.varde.settings.SettingsScreen
+import no.vardir.varde.settings.SignInScreen
+import no.vardir.varde.ui.CenteredLoader
+import no.vardir.varde.ui.DetailTopBar
+import no.vardir.varde.ui.Notice
+import no.vardir.varde.ui.NoticeKind
+import no.vardir.varde.ui.ScreenGutter
 
 private enum class Tab(val label: String, val icon: ImageVector, val route: Any) {
     Inbox("Inbox", Icons.Default.Notifications, InboxRoute),
@@ -75,7 +96,9 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
     NavHost(nav, startDestination = InboxRoute, modifier = modifier) {
         composable<InboxRoute> {
             InboxScreen(vm, vm.user, vm.inbox, repositories, portfolio, vm.delegations, vm.dismissed, onDelegationsChanged = vm::refreshDelegations,
-                onOpenItem = openAttention, onOpenPull = { repoId, number -> nav.navigate(RepositoryRoute(repoId, "pull:$number")) }, onOpenProduct = { nav.navigate(ProductRoute(it.id)) },
+                onOpenItem = openAttention, onOpenPull = { repoId, number -> nav.navigate(RepositoryRoute(repoId,
+                        "pull:$number")) }, onOpenProduct = { nav.navigate(ProductRoute(it.id)) },
+                onOpenWork = { productId, itemId -> nav.navigate(ProductRoute(productId, itemId)) },
                 onShowProducts = { nav.switchTab(ProductsRoute) })
         }
         composable<ProductsRoute> {
@@ -90,7 +113,8 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
         composable<RepoVisibilityRoute> { RepoVisibilityScreen(repositories, onBack = { nav.popBackStack() }) }
         composable<ProductRoute> { backStack ->
             val route = backStack.toRoute<ProductRoute>()
-            ProductScreen(portfolio, repositories, vm.inbox, vm.delegations, vm.assistant, vm.github, vm.insights, route.productId, onBack = { nav.popBackStack() },
+            ProductScreen(portfolio, repositories, vm.inbox, vm.delegations, vm.assistant, vm.github, vm.insights, route.productId, route.itemId,
+                    onBack = { nav.popBackStack() },
                 onEdit = { nav.navigate(ProductEditRoute(route.productId, isNew = false)) },
                 onOpenRepo = openRepo)
         }
@@ -135,7 +159,8 @@ internal fun SyncStatus(sync: SyncInfo, modifier: Modifier = Modifier) {
         if (sync.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         sync.error?.let { Notice("Couldn't refresh", it, NoticeKind.Error) }
         sync.snapshotTime?.let { time ->
-            Notice("Showing saved repositories", "Saved ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}. Refresh when you're online.")
+            Notice("Showing saved repositories",
+                    "Saved ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}. Refresh when you're online.")
         }
     }
 }

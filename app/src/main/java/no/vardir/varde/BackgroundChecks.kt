@@ -18,6 +18,21 @@ import androidx.work.*
 import kotlinx.coroutines.CancellationException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import no.vardir.varde.delegation.DelegationStage
+import no.vardir.varde.delegation.DelegationTracker
+import no.vardir.varde.delegation.checkDelegation
+import no.vardir.varde.delegation.label
+import no.vardir.varde.github.GitHub
+import no.vardir.varde.github.RateLimited
+import no.vardir.varde.github.ResponseCache
+import no.vardir.varde.github.TokenStore
+import no.vardir.varde.github.Unauthorized
+import no.vardir.varde.inbox.assignedWork
+import no.vardir.varde.inbox.includedAttention
+import no.vardir.varde.inbox.loadAttentionFeed
+import no.vardir.varde.github.CachedResponse
+import no.vardir.varde.repository.RepositoryState
+import no.vardir.varde.repository.title
 
 /** Notification settings and per-account memory of what has already been notified. */
 internal class NotificationPrefs(context: Context) {
@@ -91,7 +106,8 @@ internal object VardeNotifications {
 
     fun canPost(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+            (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context,
+                    Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     private fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -103,7 +119,8 @@ internal object VardeNotifications {
     }
 
     private fun openIntent(context: Context, alert: Alert?, requestCode: Int): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent = Intent(context,
+                MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (alert?.page != null) intent.putExtra(ExtraRepoId, alert.repoId).putExtra(ExtraPage, alert.page)
         return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
@@ -115,7 +132,8 @@ internal object VardeNotifications {
         val manager = NotificationManagerCompat.from(context)
         fun base(channel: String) = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_varde_glyph)
             .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_varde_glyph).setContentTitle("Varde").setContentText("New activity").build())
+            .setPublicVersion(NotificationCompat.Builder(context,
+                    channel).setSmallIcon(R.drawable.ic_varde_glyph).setContentTitle("Varde").setContentText("New activity").build())
         try {
             if (alerts.size > 3) {
                 val style = NotificationCompat.InboxStyle()
