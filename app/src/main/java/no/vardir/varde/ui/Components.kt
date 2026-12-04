@@ -2,6 +2,7 @@ package no.vardir.varde.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -9,10 +10,16 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -168,4 +175,32 @@ internal fun NavRow(title: String, subtitle: String = "", status: StatusLabel? =
 internal fun Chevron() {
     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+}
+
+/**
+ * A card that shows its [title] and a one-line [summary] until opened. Long, secondary detail goes here so a screen
+ * leads with what needs action.
+ */
+@Composable
+internal fun CollapsibleCard(
+    title: String, summary: String, modifier: Modifier = Modifier, summaryTone: StatusTone? = null, initiallyOpen: Boolean = false,
+    action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable(title) { mutableStateOf(initiallyOpen) }
+    VardeCard(modifier) {
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Collapse" else "Expand") { open = !open }
+            .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (summaryTone != null) StatusBadge(StatusLabel(summaryTone, summary))
+                else Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (open) {
+            action?.invoke()
+            content()
+        }
+    }
 }

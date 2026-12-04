@@ -15,41 +15,63 @@ import java.time.Instant
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.relativeAge
+import no.vardir.varde.ui.CollapsibleCard
 import no.vardir.varde.ui.NavRow
-import no.vardir.varde.ui.StatusBadge
 import no.vardir.varde.ui.StatusLabel
 import no.vardir.varde.ui.StatusTone
 import no.vardir.varde.ui.Tag
 import no.vardir.varde.ui.VardeCard
 
-/** Last activity (GitHub) and the state of decisions and validation (your records). */
+/** What in this product waits on you, most urgent first; the top of the product screen. */
+@Composable
+internal fun NeedsYouCard(product: Product, delegations: DelegationTracker, onOpenWork: (String) -> Unit) {
+    val items = needsYou(product, delegations::find, delegations.statuses)
+    VardeCard {
+        Text("Needs you", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (items.isEmpty()) Text("Nothing here waits on you. Missions show their status below.", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        items.forEach { (item, status) ->
+            NavRow(item.title, status.detail.takeIf { item.kind == "Task" }.orEmpty(), StatusLabel(status.tone, status.label)) { onOpenWork(item.id) }
+        }
+    }
+}
+
+/** What's next, milestones and ideas in one card, with the whole-product handover. */
+@Composable
+internal fun ProductPlanCard(product: Product, onHandover: () -> Unit) {
+    val parts = listOf("What's next" to product.next, "Milestones" to product.milestones, "Ideas" to product.ideas).filter { it.second.isNotBlank() }
+    VardeCard {
+        if (parts.isEmpty()) Text("No plan yet. Edit the product to add what's next.", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        parts.forEach { (title, value) ->
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(value.trim(), style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(onClick = onHandover, contentPadding = PaddingValues(0.dp)) { Text("Prepare agent handover…") }
+    }
+}
+
+/** Last activity (GitHub) and the state of missions and decisions (your records), collapsed to the last push. */
 @Composable
 internal fun ProductRecordCard(product: Product, repos: List<Repo>, delegations: DelegationTracker, onOpenWork: (String) -> Unit) {
     val record = productRecord(product, delegations::find, delegations.statuses)
     val now = remember { Instant.now() }
     val last = lastPush(repos)
     val quiet = quietDays(product, repos, now)
-    VardeCard {
-        Text("Project record", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Fact(FactSource.GitHub, when {
-            repos.isEmpty() -> "No repositories linked."
-            last == null -> "Last push unknown."
-            quiet != null -> "No pushes for $quiet days."
-            else -> "Last push " + (relativeAge(last.toString(), now)?.let { if (it == "now") "just now" else "$it ago" } ?: "unknown") + "."
-        }, if (quiet != null) StatusTone.Pending else null)
-        Fact(FactSource.Records, listOfNotNull(
-            "${record.missionsInFlight} delegated mission${if (record.missionsInFlight == 1) "" else "s"} in flight",
-            "${record.toValidate.size} to validate",
-            record.failedValidation.size.takeIf { it > 0 }?.let { "$it failed validation" },
-            "${record.openDecisions.size} open decision${if (record.openDecisions.size == 1) "" else "s"}",
-        ).joinToString(" · ") + ".", if (record.failedValidation.isNotEmpty()) StatusTone.Failure else null)
-        (record.failedValidation + record.toValidate + record.openDecisions).take(4).forEach { item ->
-            NavRow(item.title, item.kind) { onOpenWork(item.id) }
-        }
+    fun ago(at: String) = relativeAge(at, now)?.let { if (it == "now") "just now" else "$it ago" }
+    val pushed = when {
+        repos.isEmpty() -> "No repositories linked."
+        last == null -> "Last push unknown."
+        quiet != null -> "Quiet: no pushes for $quiet days."
+        else -> "Last push " + (ago(last.toString()) ?: "unknown") + "."
+    }
+    CollapsibleCard("Project record", pushed, summaryTone = if (quiet != null) StatusTone.Pending else null) {
+        Fact(FactSource.GitHub, pushed)
+        Fact(FactSource.Records, recordLine(record))
         if (record.recentDecisions.isNotEmpty()) {
             Text("Recent decisions", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             record.recentDecisions.forEach { (item, note) ->
-                NavRow(item.title, "${note.at.take(10)} · ${item.decision}") { onOpenWork(item.id) }
+                NavRow(item.title, listOfNotNull(item.decision.ifBlank { null }, ago(note.at)).joinToString(" · ")) { onOpenWork(item.id) }
             }
         }
     }
@@ -57,10 +79,9 @@ internal fun ProductRecordCard(product: Product, repos: List<Repo>, delegations:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Fact(source: FactSource, text: String, tone: StatusTone?) {
+private fun Fact(source: FactSource, text: String) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Tag(source.label)
-        if (tone != null) StatusBadge(StatusLabel(tone, if (tone == StatusTone.Failure) "Attention" else "Note"))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -74,11 +95,9 @@ internal fun ReleaseRequirementsView(
     var choosing by remember { mutableStateOf(false) }
     if (choosing) RequirementsDialog(product.releaseChecks ?: DefaultReleaseChecks, onCancel = { choosing = false }) { onSave(it); choosing = false }
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Release requirements", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold)
+        Text("Requirements", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         TextButton(onClick = { choosing = true }, enabled = editable) { Text("Choose…") }
     }
-    Text(releaseVerdict(results), style = MaterialTheme.typography.bodyMedium)
     results.forEach { result ->
         val label = when (result.state) {
             RequirementState.Met -> StatusLabel(StatusTone.Success, "Met")

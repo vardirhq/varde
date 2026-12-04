@@ -78,6 +78,17 @@ Missing data is Unknown, never Met. Stored with the product; requirement names f
 Acceptance: each requirement's states, scoping to the product's repositories, the verdict line and storage are unit
 tested. Planned: release notes drafted as a requirement; a release action once every requirement is met.
 
+### UI review (December 2026)
+Screens rendered from sample data (docs/SCREENSHOTS.md) showed the product page had grown to about five screens with
+the actions last. Now a product opens with **Needs you** (failed validation, agent pull requests failing or ready, merges
+to validate, open decisions, most urgent first), then the plan, then missions and decisions; this week, release and the
+project record follow as one-line summaries that open on tap. A mission or decision shows the one action that moves it
+forward (for example **Delegate a fix…** after a failed validation), **Add note…**, and the rest in a menu with Delete
+last. The Inbox banner is shorter and its header uses icons; product cards show failures in the failure color.
+
+Acceptance: what reaches Needs you and its order, the leading action per state, and the record line are unit tested;
+CI uploads the rendered screens with every run. *Not yet tried on a physical device.*
+
 ### Phase 8: real use
 Run Varde's own development through missions and decisions; adjust from what gets in the way.
 

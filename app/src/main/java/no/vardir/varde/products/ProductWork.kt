@@ -2,8 +2,11 @@ package no.vardir.varde.products
 
 import android.content.Intent
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -154,29 +157,43 @@ private fun WorkCard(
             Text("Open linked GitHub item")
         }
         WorkHistory(item.log)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            when (item.kind) {
-                "Decision" -> if (item.done) TextButton(onClick = actions.reopen) { Text("Reopen") }
-                    else TextButton(onClick = actions.decide, enabled = decisionOptions(item).isNotEmpty()) { Text("Decide…") }
-                "Task" -> {
-                    if (!item.done) TextButton(onClick = { actions.delegate("") }) {
-                        Text(if (item.delegationIds.isEmpty()) "Delegate…" else "Follow-up assignment…")
-                    }
-                    item.lastValidation()?.takeIf { it.kind == NoteKind.Failed && !item.done }?.let { failed ->
-                        TextButton(onClick = { actions.delegate(correctiveFollowUp(failed)) }) { Text("Delegate a fix…") }
-                    }
-                    TextButton(onClick = { actions.note(true) }) { Text("Record validation…") }
-                }
+        WorkActionRow(item, status, issueUncertain, canCreateIssue, actions)
+    }
+}
+
+/** The action that moves the item forward as a button, a note beside it, everything else in a menu with Delete last. */
+@Composable
+private fun WorkActionRow(item: WorkItem, status: MissionStatus?, issueUncertain: Boolean, canCreateIssue: Boolean, actions: WorkActions) {
+    val all = workActions(item, status)
+    val primary = all.first().takeIf { it != WorkAction.AddNote }
+    var menu by remember { mutableStateOf(false) }
+    fun run(action: WorkAction) = when (action) {
+        WorkAction.Decide -> actions.decide()
+        WorkAction.Reopen -> actions.reopen()
+        WorkAction.Delegate, WorkAction.FollowUp -> actions.delegate("")
+        WorkAction.DelegateFix -> item.lastValidation()?.let { actions.delegate(correctiveFollowUp(it)) } ?: actions.delegate("")
+        WorkAction.RecordValidation -> actions.note(true)
+        WorkAction.AddNote -> actions.note(false)
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        primary?.let { action ->
+            FilledTonalButton(onClick = { run(action) }, enabled = action != WorkAction.Decide || decisionOptions(item).isNotEmpty()) {
+                Text(action.label)
             }
-            TextButton(onClick = { actions.note(false) }) { Text("Add note…") }
-            if (item.url.isBlank() && canCreateIssue && item.kind != "Decision") TextButton(onClick = actions.createIssue, enabled = !issueUncertain) {
-                Text("Create GitHub issue…")
+        }
+        TextButton(onClick = { actions.note(false) }) { Text(WorkAction.AddNote.label) }
+        Spacer(Modifier.weight(1f))
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More actions for ${item.title}") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                val more = all.filter { it != primary && it != WorkAction.AddNote }.map { it.label to { run(it) } } +
+                    listOfNotNull(("Create GitHub issue…" to actions.createIssue).takeIf {
+                        item.url.isBlank() && canCreateIssue && item.kind != "Decision" && !issueUncertain }) +
+                    listOf("Share" to actions.share, "Edit" to actions.edit, "Move up" to { actions.move(-1) }, "Move down" to { actions.move(1) })
+                more.forEach { (label, onClick) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onClick() }) }
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Delete…", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; actions.delete() })
             }
-            TextButton(onClick = actions.share) { Text("Share") }
-            TextButton(onClick = actions.edit) { Text("Edit") }
-            TextButton(onClick = actions.delete) { Text("Delete") }
-            TextButton(onClick = { actions.move(-1) }) { Text("Move up") }
-            TextButton(onClick = { actions.move(1) }) { Text("Move down") }
         }
     }
 }
