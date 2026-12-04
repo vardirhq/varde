@@ -1,12 +1,10 @@
 package no.vardir.varde.products
 
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.AttentionItem
 import no.vardir.varde.inbox.AttentionKind
-import no.vardir.varde.repository.Release
 
 class PortfolioTest {
     private val repo = Repo(1, "engine", "vardir", "", false, false, "https://github.com/vardir/engine")

@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.util.Base64
 import no.vardir.varde.ui.resolveLink
-import no.vardir.varde.Varde
 
 class DocsTest {
     @Test fun readmeDecodesAndKeepsItsLinkBase() {

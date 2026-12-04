@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.Repo
 import no.vardir.varde.repository.title
 import no.vardir.varde.github.validWorkLink
@@ -67,9 +66,10 @@ internal fun WorkEditor(item: WorkItem, repos: List<Repo>, onCancel: () -> Unit,
 
 /** Records a note, or a validation result with its observations. */
 @Composable
-internal fun NoteDialog(validation: Boolean, onCancel: () -> Unit, onSave: (NoteKind, String) -> Unit) {
+internal fun NoteDialog(validation: Boolean, build: String?, onCancel: () -> Unit, onSave: (NoteKind, String) -> Unit) {
     var kind by remember { mutableStateOf(if (validation) NoteKind.Passed else NoteKind.Note) }
-    var text by remember { mutableStateOf("") }
+    // The last build installed from Varde for the mission's repository, so the result can be traced; editable.
+    var text by remember { mutableStateOf(if (validation && build != null) "$build\n\n" else "") }
     AlertDialog(onDismissRequest = onCancel, title = { Text(if (validation) "Record validation" else "Add note") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

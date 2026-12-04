@@ -8,8 +8,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import no.vardir.varde.Varde
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.WriteOutcomeUnknown

@@ -20,7 +20,6 @@ import no.vardir.varde.builds.BuildsPage
 import no.vardir.varde.builds.RunBuilds
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.delegation.HandoverDialog
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.WriteKind

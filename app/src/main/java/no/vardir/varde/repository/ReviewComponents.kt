@@ -15,13 +15,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import no.vardir.varde.assist.AssistButton
 import no.vardir.varde.assist.AssistResult
 import no.vardir.varde.assist.OnDeviceAssistant
 import no.vardir.varde.assist.suggestLogExcerpt
 import no.vardir.varde.delegation.failureExcerpt
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.ui.VardeCard
 import no.vardir.varde.ui.VardeTheme
 import no.vardir.varde.ui.WorkspaceMarkdown

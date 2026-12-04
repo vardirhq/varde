@@ -7,7 +7,6 @@ import no.vardir.varde.delegation.DelegationStage
 import no.vardir.varde.delegation.DelegationStatus
 import no.vardir.varde.delegation.isTrackingId
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.inbox.section
 import no.vardir.varde.repository.title
 import no.vardir.varde.ui.StatusTone
@@ -129,9 +128,17 @@ internal fun missionStatus(item: WorkItem, find: (String) -> Delegation?, status
 internal data class LocalAttention(val productId: String, val product: String, val itemId: String, val title: String,
     val label: String, val tone: StatusTone, val reason: String)
 
-/** Open decisions and missions waiting for validation or a fix, across products. Only local and tracked data is used. */
-internal fun localAttention(products: List<Product>, find: (String) -> Delegation?, statuses: Map<String, DelegationStatus>): List<LocalAttention> =
-    products.flatMap { p ->
+/**
+ * Across products: focused or high-priority products that went [quiet] (days since the last push), open decisions, and
+ * missions waiting for validation or a fix. Only local, tracked and repository-list data is used.
+ */
+internal fun localAttention(
+    products: List<Product>, find: (String) -> Delegation?, statuses: Map<String, DelegationStatus>, quiet: (Product) -> Long? = { null },
+): List<LocalAttention> = products.filter { it.focused || it.priority == "High" }.mapNotNull { p ->
+    // Only products you said matter; quiet low-priority ones are not news.
+    quiet(p)?.let { days -> LocalAttention(p.id, p.name, "", p.name, "Quiet", StatusTone.Neutral,
+        "No pushes to its repositories for $days days. Plan its next step, or set its stage to Paused.") }
+} + products.flatMap { p ->
         p.work.filterNot { it.done }.mapNotNull { item ->
             val reason = when {
                 item.kind == "Decision" -> "Decision needed: " + decisionOptions(item).let { o ->

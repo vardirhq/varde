@@ -19,9 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import no.vardir.varde.AppViewModel
 import no.vardir.varde.R
-import no.vardir.varde.Varde
-import no.vardir.varde.github.GitHub
-import no.vardir.varde.repository.source
 import no.vardir.varde.repository.title
 import no.vardir.varde.ui.Notice
 import no.vardir.varde.ui.NoticeKind

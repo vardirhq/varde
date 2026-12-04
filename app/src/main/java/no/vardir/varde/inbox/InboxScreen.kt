@@ -29,12 +29,12 @@ import no.vardir.varde.delegation.DelegationStatus
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.delegation.inboxDelegations
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.products.LocalAttention
 import no.vardir.varde.products.PortfolioStore
 import no.vardir.varde.products.Product
 import no.vardir.varde.products.ProductCard
 import no.vardir.varde.products.localAttention
+import no.vardir.varde.products.quietDays
 import no.vardir.varde.repository.RepositoryState
 import no.vardir.varde.repository.title
 import no.vardir.varde.ui.CardShape
@@ -64,7 +64,9 @@ internal fun InboxScreen(
     val allSections = inboxSections(inbox.items(repositories.excluded).filterNot { it.url in trackedPulls })
     val sections = allSections.map { (s, entries) -> s to entries.filterNot { isDismissed(it, dismissed.keys) } }.filter { it.second.isNotEmpty() }
     val hiddenCount = allSections.sumOf { it.second.size } - sections.sumOf { it.second.size }
-    val local = localAttention(portfolio.products, delegations::find, delegations.statuses)
+    val local = localAttention(portfolio.products, delegations::find, delegations.statuses) { product ->
+        quietDays(product, product.repositoryIds.mapNotNull { id -> repositories.included.firstOrNull { it.id == id } }, java.time.Instant.now())
+    }
     val count = sections.sumOf { it.second.size } + delegated.count { it.second?.stage?.needsYou == true } + local.size
     // Expire dismissals whose items are gone, but only after a complete load, so a partial one can't resurface items.
     val complete = inbox.assignedLoaded && !inbox.feedLoading && !inbox.feedIncomplete && sync.snapshotTime == null
@@ -234,7 +236,7 @@ private fun spokenAge(age: String): String {
 private fun LazyListScope.localSection(local: List<LocalAttention>, onOpen: (String, String) -> Unit) {
     if (local.isEmpty()) return
     item(key = "section:local") {
-        Text("Decisions & validation · ${local.size}", Modifier.padding(horizontal = ScreenGutter).padding(top = 4.dp).semantics { heading() },
+        Text("Your records · ${local.size}", Modifier.padding(horizontal = ScreenGutter).padding(top = 4.dp).semantics { heading() },
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     items(local, key = { "local:${it.productId}:${it.itemId}" }) { entry ->

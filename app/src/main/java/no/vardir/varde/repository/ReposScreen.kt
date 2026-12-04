@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import no.vardir.varde.SyncInfo
 import no.vardir.varde.SyncStatus
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.filterRepositories
 import no.vardir.varde.ui.Notice

@@ -1,7 +1,6 @@
 package no.vardir.varde.builds
 
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
@@ -14,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import no.vardir.varde.InstallResultReceiver
-import no.vardir.varde.Varde
 
 /** Where an install stands after Varde hands the APK to Android. */
 internal sealed interface InstallOutcome {

@@ -27,7 +27,6 @@ import no.vardir.varde.assist.pullSummary
 import no.vardir.varde.assist.releaseChanges
 import no.vardir.varde.assist.worthSummarizing
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.WriteOutcomeUnknown
@@ -37,7 +36,6 @@ import no.vardir.varde.ui.Notice
 import no.vardir.varde.ui.StatusBadge
 import no.vardir.varde.ui.StatusLabel
 import no.vardir.varde.ui.StatusTone
-import no.vardir.varde.ui.Tag
 import no.vardir.varde.ui.VardeCard
 import no.vardir.varde.github.pathPart
 import no.vardir.varde.github.repoApi

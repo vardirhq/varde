@@ -13,7 +13,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Instant
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.inbox.relativeAge
 import no.vardir.varde.repository.title
 import no.vardir.varde.ui.Chevron

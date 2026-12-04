@@ -2,7 +2,6 @@ package no.vardir.varde.delegation
 
 import org.junit.Assert.*
 import org.junit.Test
-import no.vardir.varde.github.GitHub
 
 class HandoverTest {
     @Test fun excerptIncludesContextAndIsBounded() {

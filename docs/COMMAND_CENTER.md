@@ -21,7 +21,8 @@ status. **Done** means built and unit tested; anything not yet tried on a physic
 ### Phase 1: attention that explains itself (done)
 - Every GitHub item in the Inbox states why it is there, from the query that found it.
 - "Why this order?" explains the fixed section order. Nothing is scored.
-- A **Decisions & validation** section lists open decisions and missions waiting for validation, from local records.
+- A **Your records** section lists quiet focused or high-priority products, open decisions and missions waiting for
+  validation, from local records and the repository list.
 
 Acceptance: each `AttentionKind` has a reason (unit tested); local attention lists only open decisions and missions whose
 merged delegation has no later validation (unit tested). *Not yet tried on a physical device.*
@@ -49,20 +50,33 @@ is kept in the history, and reopening keeps the earlier choice. Open decisions a
 
 Planned: decisions raised from a pull request or agent report; linking a decision to the mission it blocks.
 
-### Phase 5: validation workflow (started)
+### Phase 5: validation workflow (done, except screenshots)
 Done: **Record validation…** on a mission (passed or failed, with build and observations); a failure offers
-**Delegate a fix…**, a corrective assignment that quotes the failure.
-Planned: pre-fill the build (artifact, commit, PR) after an install from **Install a build**; attach screenshots;
-remember which build is installed.
+**Delegate a fix…**, a corrective assignment that quotes the failure. Varde remembers the build last installed from
+**Install a build** for each repository (artifact or release, version, branch, commit, workflow run) and starts the
+validation note of a mission in that repository with it, so a result traces back to a commit. Cleared on sign-out.
+Planned: attach screenshots (needs storage and sharing design); link a validation to a pull request directly.
 
-### Phase 6: project intelligence (planned)
-Show inactive products (no merged work or releases in N weeks), the product's open decisions and recent decided ones, and
-pending validation next to "This week". Label every fact as GitHub, your notes, or generated.
+Acceptance: build descriptions for artifacts and releases, and storage round trip, are unit tested.
 
-### Phase 7: release readiness (planned)
-Per-product release requirements chosen from: checks passing, no missions waiting for validation, no open decisions, no
-failed validation since the last release, release notes drafted. Show which requirement blocks and offer the action that
-clears it.
+### Phase 6: project intelligence (done, first version)
+Each product shows a **Project record**: when its repositories were last pushed to (GitHub), missions in flight, to
+validate and with failed validation, open decisions, and the three most recent decisions with their dates (your
+records). Each fact is labeled with its source. A focused or high-priority product with no pushes for 30 days, and not
+paused, appears in the Inbox as quiet. Nothing generated is shown here.
+
+Acceptance: last push, the quiet rule (paused and unknown excluded), which products reach the Inbox, and the record
+summary are unit tested. Planned: documented goals from the repository (ROADMAP, milestones) next to the product's own.
+
+### Phase 7: release readiness (done, first version)
+Under **Release readiness**, each product lists its **release requirements**, chosen per product with **Choose…**:
+default-branch checks pass, no open pull request failing checks, changes since the last release (GitHub); merged missions
+validated, no unresolved failed validation, no open decision (your records). Each shows Met, Blocking or Unknown with its
+evidence; tapping one opens where it's fixed (the runs, the pull request, the releases page, or the mission or decision).
+Missing data is Unknown, never Met. Stored with the product; requirement names from a newer Varde are skipped.
+
+Acceptance: each requirement's states, scoping to the product's repositories, the verdict line and storage are unit
+tested. Planned: release notes drafted as a requirement; a release action once every requirement is met.
 
 ### Phase 8: real use
 Run Varde's own development through missions and decisions; adjust from what gets in the way.

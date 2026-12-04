@@ -8,7 +8,6 @@ import no.vardir.varde.github.Unauthorized
 import no.vardir.varde.github.CachedResponse
 import no.vardir.varde.repository.CheckSummary
 import no.vardir.varde.repository.parsePullRequest
-import no.vardir.varde.repository.title
 
 class DelegationTest {
     private val repo = Repo(7, "app", "owner", "", false, false, "https://github.com/owner/app")

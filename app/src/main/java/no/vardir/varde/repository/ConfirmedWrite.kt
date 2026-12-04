@@ -11,7 +11,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import no.vardir.varde.delegation.explanation
 import no.vardir.varde.delegation.label
-import no.vardir.varde.github.GitHub
 import no.vardir.varde.github.WriteOutcomeUnknown
 
 /** A text field the write needs, such as a comment. A blank required field keeps the confirm button disabled. */
