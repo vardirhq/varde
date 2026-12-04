@@ -15,6 +15,7 @@ import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.WriteKind
 import no.vardir.varde.inbox.relativeAge
+import no.vardir.varde.ui.plural
 import no.vardir.varde.ui.NavRow
 import no.vardir.varde.ui.Notice
 import no.vardir.varde.ui.SectionHeader
@@ -129,7 +130,6 @@ internal fun PullRequestPage(
     }
 }
 
-private fun plural(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
 private enum class PullChange { Ready, UpdateBranch, Close }
 

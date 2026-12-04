@@ -51,3 +51,29 @@ jobs:
           name: varde-debug
           if-no-files-found: error
           path: app/build/outputs/apk/debug/*.apk
+  screenshots:
+    # Renders the main screens with sample data (docs/SCREENSHOTS.md) so UI changes can be reviewed from the run's artifacts.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Render screens
+        run: gradle :app:testDebugUnitTest --tests 'no.vardir.varde.Screenshots'
+        env:
+          SHOTS_DIR: ${{ github.workspace }}/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          if-no-files-found: error
+          path: screenshots/*.png

@@ -116,7 +116,7 @@ class MissionsTest {
         ))
         val local = localAttention(listOf(product), { if (it == merged.id) merged else null }, emptyMap())
         assertEquals(listOf("m1", "d"), local.map { it.itemId })
-        assertEquals("Decision needed: Room or Preferences", local[1].reason)
+        assertEquals("Choose between 2 options.", local[1].reason)
     }
 
     @Test fun missionRequestCarriesCriteriaAndEarlierWork() {

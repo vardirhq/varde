@@ -10,6 +10,7 @@ import no.vardir.varde.delegation.label
 import no.vardir.varde.inbox.section
 import no.vardir.varde.repository.title
 import no.vardir.varde.ui.StatusTone
+import no.vardir.varde.ui.plural
 
 /*
  * Missions and decisions are product work items (see WorkItem), kept locally with the portfolio. GitHub stays the source
@@ -141,8 +142,8 @@ internal fun localAttention(
 } + products.flatMap { p ->
         p.work.filterNot { it.done }.mapNotNull { item ->
             val reason = when {
-                item.kind == "Decision" -> "Decision needed: " + decisionOptions(item).let { o ->
-                    if (o.isEmpty()) "no options listed yet." else o.joinToString(" or ", limit = 3) }
+                item.kind == "Decision" -> decisionOptions(item).size.let { n ->
+                    if (n == 0) "No options listed yet; add them to decide." else "Choose between ${plural(n, "option")}." }
                 item.kind != "Task" -> return@mapNotNull null
                 else -> {
                     val s = missionStatus(item, find, statuses)
@@ -199,3 +200,28 @@ internal fun workRecord(product: Product, item: WorkItem, repoName: String?, fin
         "- ${d.id} in ${d.repository}" + (d.pullNumber?.let { " → #$it" } ?: "") + (if (d.outcome.isNotBlank()) " (${d.outcome})" else "") })
     if (item.log.isNotEmpty()) section("History", item.log.joinToString("\n") { "- ${it.at.take(16).replace('T', ' ')} · ${it.kind.label}: ${it.text}" })
 }.trim()
+
+/** What can be done with a mission or decision; the overflow menu holds the rest (edit, share, move, delete). */
+internal enum class WorkAction(val label: String) {
+    Decide("Decide…"), Reopen("Reopen"), Delegate("Delegate…"), FollowUp("Follow-up assignment…"), DelegateFix("Delegate a fix…"),
+    RecordValidation("Record validation…"), AddNote("Add note…"),
+}
+
+/**
+ * The actions for [item] in its current [status], the one that moves it forward first: decide an open decision, delegate
+ * a fix after a failed validation, validate after a merge, follow up a closed attempt, delegate planned work.
+ */
+internal fun workActions(item: WorkItem, status: MissionStatus?): List<WorkAction> {
+    if (item.kind == "Decision") return listOf(if (item.done) WorkAction.Reopen else WorkAction.Decide, WorkAction.AddNote)
+    if (item.kind != "Task" || item.done) return listOf(WorkAction.AddNote)
+    val failed = item.lastValidation()?.kind == NoteKind.Failed
+    val delegate = if (item.delegationIds.isEmpty()) WorkAction.Delegate else WorkAction.FollowUp
+    val first = when (status?.label) {
+        "Validation failed" -> WorkAction.DelegateFix
+        "Validate" -> WorkAction.RecordValidation
+        "Planned", "Closed unmerged", "Not tracked", "Validated" -> delegate
+        else -> WorkAction.RecordValidation
+    }
+    return (listOf(first) + listOfNotNull(WorkAction.DelegateFix.takeIf { failed }, delegate, WorkAction.RecordValidation, WorkAction.AddNote))
+        .distinct()
+}

@@ -3,6 +3,7 @@ package no.vardir.varde.repository
 import org.json.JSONArray
 import org.json.JSONObject
 import no.vardir.varde.delegation.label
+import no.vardir.varde.ui.plural
 import no.vardir.varde.ui.StatusLabel
 import no.vardir.varde.ui.StatusTone
 import no.vardir.varde.ui.ciStatus
@@ -90,7 +91,6 @@ internal fun parseCheckRuns(body: String, cached: Boolean): CheckSummary {
 
 internal data class Verdict(val status: StatusLabel, val detail: String, val readyToMerge: Boolean)
 
-private fun plural(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
 /**
  * One-line answer to "can this be merged?", based only on what GitHub reported.

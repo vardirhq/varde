@@ -48,3 +48,24 @@ internal fun productRecord(product: Product, find: (String) -> Delegation?, stat
         missionsInFlight = tasks.count { it.second in setOf("Delegated", "In progress", "Checks failing", "Ready for review") },
     )
 }
+
+/** Mission and decision states that wait on you, most urgent first. */
+private val NeedsYouOrder = listOf("Validation failed", "Checks failing", "Ready for review", "Validate", "Decision needed")
+
+/**
+ * A product's open missions and decisions that wait on you, with their status, most urgent first: failed validation,
+ * an agent's pull request failing or ready for review, a merge to validate, an open decision.
+ */
+internal fun needsYou(product: Product, find: (String) -> Delegation?, statuses: Map<String, DelegationStatus>): List<Pair<WorkItem, MissionStatus>> =
+    product.work.filter { !it.done && (it.kind == "Task" || it.kind == "Decision") }
+        .map { it to missionStatus(it, find, statuses) }
+        .filter { it.second.label in NeedsYouOrder }
+        .sortedBy { NeedsYouOrder.indexOf(it.second.label) }
+
+/** The record in one line, leaving out what's zero. */
+internal fun recordLine(record: ProductRecord): String = listOfNotNull(
+    record.missionsInFlight.takeIf { it > 0 }?.let { "$it delegated mission" + (if (it == 1) "" else "s") + " in flight" },
+    record.toValidate.size.takeIf { it > 0 }?.let { "$it to validate" },
+    record.failedValidation.size.takeIf { it > 0 }?.let { "$it failed validation" },
+    record.openDecisions.size.takeIf { it > 0 }?.let { "$it open decision" + if (it == 1) "" else "s" },
+).joinToString(" · ").ifEmpty { "No missions in flight and no open decisions" } + "."

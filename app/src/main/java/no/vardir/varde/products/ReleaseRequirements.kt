@@ -7,6 +7,7 @@ import no.vardir.varde.inbox.AttentionItem
 import no.vardir.varde.inbox.AttentionKind
 import no.vardir.varde.inbox.attentionRoute
 import no.vardir.varde.repository.WorkspacePage
+import no.vardir.varde.ui.plural
 
 /*
  * A product's release requirements, chosen per product. Each is checked against evidence: GitHub's answers, or what you
@@ -67,7 +68,6 @@ internal fun assessRelease(
     }
 }
 
-private fun plural(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
 private fun fromRecords(check: ReleaseCheck, blocking: List<WorkItem>, what: String): RequirementResult =
     if (blocking.isEmpty()) RequirementResult(check, RequirementState.Met, "None $what.")

@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -92,8 +95,11 @@ internal fun InboxScreen(
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = ScreenGutter), verticalAlignment = Alignment.CenterVertically) {
                 SectionHeader("Needs attention", Modifier.weight(1f))
-                TextButton(onClick = { explainOrder = !explainOrder }) { Text(if (explainOrder) "Hide order" else "Why this order?") }
-                TextButton(onClick = sync::refresh, enabled = !sync.busy) { Text("Refresh") }
+                IconButton(onClick = { explainOrder = !explainOrder }) {
+                    Icon(Icons.Outlined.Info, contentDescription = if (explainOrder) "Hide how the inbox is ordered" else "How the inbox is ordered",
+                        tint = if (explainOrder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = sync::refresh, enabled = !sync.busy) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
             }
         }
         if (explainOrder) item { Notice("How the inbox is ordered", InboxOrderExplanation, modifier = Modifier.padding(horizontal = ScreenGutter)) }
@@ -173,10 +179,10 @@ private fun Hero(user: String, count: Int, loading: Boolean) {
         count == 1 -> "1 item needs your attention."
         else -> "$count items need your attention."
     }
-    Box(Modifier.fillMaxWidth().heightIn(min = 150.dp)) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 112.dp)) {
         LandscapeBanner(seed = seed, night = hour < 7 || hour >= 19, modifier = Modifier.matchParentSize())
         // The landscape is always dark, so hero text stays light in both themes.
-        Column(Modifier.statusBarsPadding().padding(horizontal = ScreenGutter, vertical = 20.dp)) {
+        Column(Modifier.statusBarsPadding().padding(horizontal = ScreenGutter, vertical = 16.dp)) {
             Text(if (user.isBlank()) greeting else "$greeting, $user", Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFFF5EEE8))
             Text(summary, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD9D2CB))

@@ -18,8 +18,6 @@ import no.vardir.varde.delegation.ProductHandover
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.inbox.AttentionInbox
-import no.vardir.varde.inbox.AttentionKind
-import no.vardir.varde.inbox.mergeAttention
 import no.vardir.varde.repository.RepositoryState
 import no.vardir.varde.repository.title
 import no.vardir.varde.ui.DetailTopBar
@@ -31,6 +29,8 @@ import no.vardir.varde.ui.ScreenTitle
 import no.vardir.varde.ui.SectionHeader
 import no.vardir.varde.ui.Tag
 import no.vardir.varde.ui.VardeCard
+import no.vardir.varde.ui.VardeTheme
+import no.vardir.varde.ui.plural
 
 private fun prioritySort(priority: String) = when (priority) { "High" -> 0; "Normal" -> 1; else -> 2 }
 
@@ -55,9 +55,9 @@ internal fun ProductsScreen(
                 Notice("No products yet", "A product groups related repositories with its stage, priority and next step.")
             }
             items(sorted, key = { it.id }) { product ->
-                val failing = mergeAttention(productAttention(product, inbox.feedItems, repositories.excluded)
-                    .filter { it.kind == AttentionKind.ChecksFailing || it.kind == AttentionKind.WorkflowFailed }).size
-                ProductCard(product, week = insights.weeks[product.id]?.let { weekLine(it, failing) ?: "This week: quiet" }) { onOpen(product) }
+                val failing = productFailing(product, inbox, repositories).size
+                ProductCard(product, week = insights.weeks[product.id]?.let { weekLine(it, failing) ?: "This week: quiet" },
+                    weekAlert = failing > 0) { onOpen(product) }
             }
         }
         if (portfolio.error == null) ExtendedFloatingActionButton(onClick = onCreate,
@@ -86,6 +86,7 @@ internal fun ProductScreen(
     }
     val available = product.repositoryIds.mapNotNull { id -> repositories.included.firstOrNull { it.id == id } }
     val missing = product.repositoryIds.size - available.size
+    val readiness = rememberReadiness(github, available)
     handover?.let { start ->
         ProductHandover(github, inbox, repositories, delegations, assistant, product, available, start, onClose = { handover = null },
             onTracked = { d ->
@@ -119,25 +120,35 @@ internal fun ProductScreen(
             })
         }
         item {
-            Row(Modifier.padding(horizontal = ScreenGutter), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (product.focused) Tag("Focused", emphasized = true)
-                Tag(product.stage)
-                Tag("${product.priority} priority")
+            Column(Modifier.padding(horizontal = ScreenGutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (product.focused) Tag("Focused", emphasized = true)
+                    Tag(product.stage)
+                    Tag("${product.priority} priority")
+                }
+                if (product.description.isNotBlank()) Text(product.description, style = MaterialTheme.typography.bodyMedium)
             }
         }
         portfolio.error?.let { item { Notice("Portfolio unavailable", it, NoticeKind.Error, Modifier.padding(horizontal = ScreenGutter)) } }
-        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductOverview(product) } }
-        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductRecordCard(product, available, delegations, onOpenWork) } }
-        item { Box(Modifier.padding(horizontal = ScreenGutter)) {
-            VardeCard { ProductThisWeek(github, insights, inbox, delegations, repositories, portfolio, product, available, onOpenRepo, onOpenWork) }
-        } }
-        item {
-            OutlinedButton(onClick = { handover = HandoverStart() }, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenGutter)) {
-                Text("Prepare agent handover")
-            }
-        }
+        // What waits on you first, then the plan and the work; summaries of activity and release last, collapsed.
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) { NeedsYouCard(product, delegations, onOpenWork) } }
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductPlanCard(product) { handover = HandoverStart() } } }
         item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductWork(portfolio, github, delegations, product, available,
                 focusItem) { handover = it } } }
+        item { SectionHeader("Activity and release", Modifier.padding(horizontal = ScreenGutter)) }
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) {
+            ProductThisWeek(github, insights, inbox, delegations, repositories, product, available, onOpenRepo)
+        } }
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) {
+            // Requirements are checked against the repositories whose readiness is loaded.
+            val feedComplete = !inbox.feedLoading && !inbox.feedIncomplete
+            val results = assessRelease(product, available.take(ReadinessRepoLimit), readiness, if (feedComplete) inbox.feedItems else null,
+                delegations::find, delegations.statuses)
+            ProductRelease(product, available, readiness, results, editable = portfolio.error == null,
+                onSave = { checks -> portfolio.find(product.id)?.let { portfolio.save(it.copy(releaseChecks = checks)) } },
+                onOpenRepo = onOpenRepo, onOpenWork = onOpenWork)
+        } }
+        item { Box(Modifier.padding(horizontal = ScreenGutter)) { ProductRecordCard(product, available, delegations, onOpenWork) } }
         item { SectionHeader("Repositories", Modifier.padding(horizontal = ScreenGutter)) }
         if (available.isEmpty()) item { Notice("No visible repositories linked", "Edit the product to link repositories.",
             modifier = Modifier.padding(horizontal = ScreenGutter)) }
@@ -152,7 +163,7 @@ internal fun ProductScreen(
 }
 
 @Composable
-internal fun ProductCard(product: Product, modifier: Modifier = Modifier, week: String? = null, onClick: () -> Unit) {
+internal fun ProductCard(product: Product, modifier: Modifier = Modifier, week: String? = null, weekAlert: Boolean = false, onClick: () -> Unit) {
     val open = product.work.count { !it.done }
     VardeCard(modifier, onClick = onClick) {
         Text(product.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -164,22 +175,9 @@ internal fun ProductCard(product: Product, modifier: Modifier = Modifier, week: 
         if (product.next.isNotBlank()) Text(product.next, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(listOfNotNull(
             if (open > 0) "$open open work items" else null,
-            "${product.repositoryIds.size} linked repositories",
+            plural(product.repositoryIds.size, "linked repository", "linked repositories"),
         ).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        week?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-    }
-}
-
-@Composable
-private fun ProductOverview(product: Product) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (product.description.isNotBlank()) Text(product.description, style = MaterialTheme.typography.bodyMedium)
-        listOf("What's next" to product.next, "Milestones" to product.milestones, "Ideas" to product.ideas)
-            .filter { it.second.isNotBlank() }.forEach { (title, value) ->
-                VardeCard {
-                    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text(value, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+        week?.let { Text(it, color = if (weekAlert) VardeTheme.colors.danger else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall) }
     }
 }
