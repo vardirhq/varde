@@ -31,7 +31,7 @@ internal data class WorkspaceLink(val title: String, val subtitle: String, val r
 
 /** Every list-shaped page, plus the overview, issue and run pages that are built from rows and buttons. */
 internal fun LazyListScope.linkItems(
-    page: WorkspacePage, response: CachedResponse, repo: Repo, readme: Readme?, diffComments: Map<String, List<String>>,
+    page: WorkspacePage, response: CachedResponse, repo: Repo, readme: Readme?, pagesSite: PagesSite?, diffComments: Map<String, List<String>>,
     diffCommentWarning: String?, rerunning: Boolean, onNavigate: (String) -> Unit, onOpenUrl: (String) -> Unit,
     onHandover: () -> Unit, onComment: () -> Unit, onRerun: () -> Unit, onRunWorkflow: () -> Unit,
     onCommentLine: ((String, DiffLine) -> Unit)?, runBuilds: LazyListScope.(Long) -> Unit, runExtras: LazyListScope.(Long) -> Unit,
@@ -43,6 +43,7 @@ internal fun LazyListScope.linkItems(
         Text(repo.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(bottom = 8.dp))
     }
+    if (page == WorkspacePage.Overview) pagesSite?.let { site -> item(key = "pages-site") { PagesSiteCard(site, onOpenUrl) } }
     if (page == WorkspacePage.Runs && !response.cached) item {
         OutlinedButton(onClick = onRunWorkflow, modifier = Modifier.fillMaxWidth()) { Text("Run a workflow…") }
     }

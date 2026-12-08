@@ -21,12 +21,13 @@ import no.vardir.varde.github.repoApi
 import no.vardir.varde.github.jsonText
 
 /** The fields of a workflow run the run actions need. */
-internal data class RunInfo(val id: Long, val number: Int, val workflowId: Long, val name: String, val status: String, val url: String)
+internal data class RunInfo(val id: Long, val number: Int, val workflowId: Long, val name: String, val status: String, val url: String,
+    val conclusion: String = "", val path: String = "", val headSha: String = "")
 
 internal fun parseRunInfo(body: String): RunInfo? = runCatching {
     val o = JSONObject(body)
     RunInfo(o.getLong("id"), o.optInt("run_number"), o.getLong("workflow_id"), jsonText(o, "name", "Workflow"),
-        jsonText(o, "status"), jsonText(o, "html_url"))
+        jsonText(o, "status"), jsonText(o, "html_url"), jsonText(o, "conclusion"), jsonText(o, "path"), jsonText(o, "head_sha"))
 }.getOrNull()
 
 private enum class RunWrite { Delete, Disable }

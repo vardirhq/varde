@@ -91,6 +91,12 @@ class Screenshots {
             .put("name", "Deploy").put("conclusion", "failure").put("head_branch", "main").put("event", "push").put("updated_at", ago(1))
             .put("html_url", "https://github.com/vardirhq/sindri-api/actions/runs/777"))).toString()
         "actions/runs" in path -> JSONObject().put("workflow_runs", org.json.JSONArray()).toString()
+        path.endsWith("varde/actions/workflows?per_page=100") -> JSONObject().put("workflows", org.json.JSONArray()
+            .put(JSONObject().put("id", 1).put("name", "Android").put("path", ".github/workflows/android.yml").put("state", "active"))
+            .put(JSONObject().put("id", 2).put("name", "Docs site").put("path", ".github/workflows/pages.yml").put("state", "active"))).toString()
+        "varde/contents/.github/workflows/" in path -> JSONObject().put("content", java.util.Base64.getEncoder().encodeToString(
+            (if ("pages" in path) "steps:\n  - uses: actions/deploy-pages@v4" else "steps:\n  - run: gradle build").toByteArray())).toString()
+        path == "repos/vardirhq/varde/pages" -> JSONObject().put("html_url", "https://vardirhq.github.io/varde/").put("build_type", "workflow").toString()
         path.endsWith("/pulls/42") -> JSONObject().put("number", 42).put("title", "Offline sync for the inbox").put("state", "open").put("draft", false)
             .put("merged", false).put("user", JSONObject().put("login", "claude")).put("head", JSONObject().put("ref", "claude/offline").put("sha", "abc1234def"))
             .put("base", JSONObject().put("ref", "main")).put("html_url", "https://github.com/vardirhq/varde/pull/42").put("body", "Tracking ID: vardeabcd1234\n\nAdds offline sync.")
@@ -103,7 +109,7 @@ class Screenshots {
             .put("name", "v0.4.0").put("published_at", ago(3)).put("draft", false).put("prerelease", false).put("assets", org.json.JSONArray())).toString()
         "/compare/" in path -> JSONObject().put("ahead_by", 7).put("total_commits", 7).put("commits", org.json.JSONArray()).toString()
         path == "repos/vardirhq/varde" -> JSONObject().put("full_name", "vardirhq/varde").put("html_url", varde.url).put("default_branch", "main")
-            .put("description", varde.description).put("language", "Kotlin").put("open_issues_count", 9).put("stargazers_count", 12).toString()
+            .put("description", varde.description).put("has_pages", true).put("language", "Kotlin").put("open_issues_count", 9).put("stargazers_count", 12).toString()
         else -> throw java.io.IOException("No fixture for $path")
     }
 
