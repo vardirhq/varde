@@ -10,20 +10,59 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import java.time.Instant
+import org.json.JSONArray
 import org.json.JSONObject
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.Repo
 import no.vardir.varde.github.jsonText
 import no.vardir.varde.github.pathPart
 import no.vardir.varde.github.repoApi
+import no.vardir.varde.inbox.relativeAge
 import no.vardir.varde.ui.VardeCard
 
 /**
  * A repository's GitHub Pages site. [workflow] names the workflow that deploys it, when one was found; [enabled] is
- * GitHub's own `has_pages`, false when only a workflow suggests a site.
+ * GitHub's own `has_pages`, false when only a workflow suggests a site. [deploy] is what is live, once looked up.
  */
-internal data class PagesSite(val url: String, val workflow: String?, val enabled: Boolean) {
+internal data class PagesSite(val url: String, val workflow: String?, val enabled: Boolean, val deploy: PagesDeploy? = null) {
     val label get() = url.substringAfter("://").trimEnd('/')
+}
+
+/**
+ * The deploy that is live: the commit it was built from, when it went live, the commit's title, and how many commits the
+ * default branch has that the site doesn't ([behind], null when unknown).
+ */
+internal data class PagesDeploy(val sha: String, val at: String, val title: String, val behind: Int?)
+
+/** Deployment ids and commits from GET /deployments?environment=github-pages, newest first. */
+internal fun parsePagesDeployments(body: String): List<Pair<Long, String>> = runCatching {
+    val array = JSONArray(body)
+    (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { it.optLong("id") to jsonText(it, "sha") }
+        .filter { it.first > 0 && it.second.isNotBlank() }
+}.getOrDefault(emptyList())
+
+/** When a deployment went live, from its newest status; null unless that status is success (superseded ones are inactive). */
+internal fun liveSince(statusesBody: String): String? = runCatching {
+    JSONArray(statusesBody).optJSONObject(0)?.takeIf { jsonText(it, "state") == "success" }?.let { jsonText(it, "created_at") }
+}.getOrNull()?.takeIf { it.isNotBlank() }
+
+/** The first line of a commit's message, from GET /commits/{sha}. */
+internal fun commitTitle(body: String): String = runCatching {
+    JSONObject(body).optJSONObject("commit")?.optString("message").orEmpty().lineSequence().first().trim()
+}.getOrDefault("")
+
+/** "Updated 3h ago from abc1234" and whether the default branch has moved on since, for the site card. */
+internal fun deployLines(deploy: PagesDeploy, branch: String, now: Instant): List<String> {
+    val age = relativeAge(deploy.at, now)?.let { if (it == "now") "just now" else "$it ago" }
+    val updated = listOfNotNull(age?.let { "Updated $it" }, "from ${deploy.sha.take(7)}").joinToString(" ")
+    val behind = when (deploy.behind) {
+        null -> null
+        0 -> "Up to date with $branch"
+        1 -> "1 newer commit on $branch isn't live yet"
+        else -> "${deploy.behind} newer commits on $branch aren't live yet"
+    }
+    return listOfNotNull(updated, deploy.title.ifBlank { null }?.let { "“$it”" }, behind)
 }
 
 private val deploySteps = listOf("actions/deploy-pages", "peaceiris/actions-gh-pages", "jamesives/github-pages-deploy-action", "mkdocs gh-deploy")
@@ -71,9 +110,23 @@ internal suspend fun findPagesSite(github: GitHubApi, repo: Repo, hasPages: Bool
     return PagesSite(siteUrl(github, repo), deployer?.name, hasPages)
 }
 
+/** The live deploy of the site, or null when GitHub shows none (or the token can't read deployments). */
+internal suspend fun findPagesDeploy(github: GitHubApi, repo: Repo): PagesDeploy? {
+    val api = repoApi(repo)
+    val deployments = quietly { parsePagesDeployments(github.load("$api/deployments?environment=github-pages&per_page=5").body) }.orEmpty()
+    for ((id, sha) in deployments) {
+        val at = quietly { liveSince(github.load("$api/deployments/$id/statuses?per_page=1").body) } ?: continue
+        val title = quietly { commitTitle(github.load("$api/commits/$sha").body) }.orEmpty()
+        val branch = repo.defaultBranch.ifBlank { "HEAD" }
+        val behind = quietly { parseUnreleased(github.load("$api/compare/$sha...${pathPart(branch)}?per_page=1").body).ahead }
+        return PagesDeploy(sha, at, title, behind)
+    }
+    return null
+}
+
 /** The site at the top of the repository overview, with a button that opens it in the browser. */
 @Composable
-internal fun PagesSiteCard(site: PagesSite, onOpen: (String) -> Unit) {
+internal fun PagesSiteCard(site: PagesSite, branch: String, onOpen: (String) -> Unit) {
     VardeCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -82,6 +135,13 @@ internal fun PagesSiteCard(site: PagesSite, onOpen: (String) -> Unit) {
                 val source = site.workflow?.let { "Published by “$it”" } ?: "GitHub Pages"
                 Text(if (site.enabled) source else "$source · Pages may not be turned on yet", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                site.deploy?.let { deploy ->
+                    // Only the commit title is cut short; the freshness lines always read in full.
+                    deployLines(deploy, branch, Instant.now()).forEach {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (it.startsWith("“")) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             Button(onClick = { onOpen(site.url) }) { Text("Open site") }
         }

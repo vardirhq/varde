@@ -96,6 +96,12 @@ class Screenshots {
             .put(JSONObject().put("id", 2).put("name", "Docs site").put("path", ".github/workflows/pages.yml").put("state", "active"))).toString()
         "varde/contents/.github/workflows/" in path -> JSONObject().put("content", java.util.Base64.getEncoder().encodeToString(
             (if ("pages" in path) "steps:\n  - uses: actions/deploy-pages@v4" else "steps:\n  - run: gradle build").toByteArray())).toString()
+        path.endsWith("varde/deployments?environment=github-pages&per_page=5") -> org.json.JSONArray()
+            .put(JSONObject().put("id", 31).put("sha", "4e1f9a2c0b")).put(JSONObject().put("id", 30).put("sha", "77aa01bc9d")).toString()
+        path.endsWith("varde/deployments/31/statuses?per_page=1") -> org.json.JSONArray().put(JSONObject().put("state", "success")
+            .put("created_at", ago(0, 3))).toString()
+        path.endsWith("varde/commits/4e1f9a2c0b") -> JSONObject().put("sha", "4e1f9a2c0b")
+            .put("commit", JSONObject().put("message", "Docs: explain release requirements")).toString()
         path == "repos/vardirhq/varde/pages" -> JSONObject().put("html_url", "https://vardirhq.github.io/varde/").put("build_type", "workflow").toString()
         path.endsWith("/pulls/42") -> JSONObject().put("number", 42).put("title", "Offline sync for the inbox").put("state", "open").put("draft", false)
             .put("merged", false).put("user", JSONObject().put("login", "claude")).put("head", JSONObject().put("ref", "claude/offline").put("sha", "abc1234def"))

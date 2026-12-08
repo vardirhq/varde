@@ -43,7 +43,9 @@ internal fun LazyListScope.linkItems(
         Text(repo.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(bottom = 8.dp))
     }
-    if (page == WorkspacePage.Overview) pagesSite?.let { site -> item(key = "pages-site") { PagesSiteCard(site, onOpenUrl) } }
+    if (page == WorkspacePage.Overview) pagesSite?.let { site ->
+        item(key = "pages-site") { PagesSiteCard(site, repo.defaultBranch.ifBlank { "the default branch" }, onOpenUrl) }
+    }
     if (page == WorkspacePage.Runs && !response.cached) item {
         OutlinedButton(onClick = onRunWorkflow, modifier = Modifier.fillMaxWidth()) { Text("Run a workflow…") }
     }

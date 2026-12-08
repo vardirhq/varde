@@ -43,4 +43,24 @@ class PagesSiteTest {
             "path":".github/workflows/pages.yml","head_sha":"abc","html_url":"https://github.com/o/r/actions/runs/5"}""")!!
         assertEquals(Triple("success", ".github/workflows/pages.yml", "abc"), Triple(run.conclusion, run.path, run.headSha))
     }
+
+    @Test fun findsTheLiveDeploy() {
+        val deployments = parsePagesDeployments("""[{"id":9,"sha":"abc1234def","environment":"github-pages"},{"id":0,"sha":"x"},{"id":8,"sha":""}]""")
+        assertEquals(listOf(9L to "abc1234def"), deployments)
+        assertEquals(emptyList<Pair<Long, String>>(), parsePagesDeployments("{}"))
+        assertEquals("2026-12-08T10:00:00Z", liveSince("""[{"state":"success","created_at":"2026-12-08T10:00:00Z"},{"state":"in_progress"}]"""))
+        assertNull(liveSince("""[{"state":"inactive","created_at":"2026-12-08T10:00:00Z"}]"""))
+        assertNull(liveSince("[]"))
+        assertEquals("Fix the menu", commitTitle("""{"sha":"abc","commit":{"message":"Fix the menu\n\nLonger text"}}"""))
+        assertEquals("", commitTitle("nope"))
+    }
+
+    @Test fun describesHowFreshTheSiteIs() {
+        val now = java.time.Instant.parse("2026-12-08T13:00:00Z")
+        val deploy = PagesDeploy("abc1234def", "2026-12-08T10:00:00Z", "Fix the menu", 0)
+        assertEquals(listOf("Updated 3h ago from abc1234", "“Fix the menu”", "Up to date with main"), deployLines(deploy, "main", now))
+        assertEquals("1 newer commit on main isn't live yet", deployLines(deploy.copy(behind = 1), "main", now).last())
+        assertEquals("4 newer commits on main aren't live yet", deployLines(deploy.copy(behind = 4), "main", now).last())
+        assertEquals(listOf("from abc1234"), deployLines(PagesDeploy("abc1234def", "", "", null), "main", now))
+    }
 }

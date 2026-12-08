@@ -91,7 +91,10 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
     LaunchedEffect(repo.id, payload) {
         val body = payload?.body
         if (page != WorkspacePage.Overview || body == null) return@LaunchedEffect
-        pagesSite = findPagesSite(github, repo, runCatching { JSONObject(body).optBoolean("has_pages") }.getOrDefault(false))
+        val site = findPagesSite(github, repo, runCatching { JSONObject(body).optBoolean("has_pages") }.getOrDefault(false))
+        pagesSite = site
+        // Show the site at once; what's live and how fresh it is follows.
+        if (site != null) findPagesDeploy(github, repo)?.let { pagesSite = site.copy(deploy = it) }
     }
     LaunchedEffect(repo.id, route, generation) {
         diffComments = emptyMap()
