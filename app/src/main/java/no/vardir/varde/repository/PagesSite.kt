@@ -136,9 +136,10 @@ internal fun PagesSiteCard(site: PagesSite, branch: String, onOpen: (String) -> 
                 Text(if (site.enabled) source else "$source · Pages may not be turned on yet", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 site.deploy?.let { deploy ->
+                    // Only the commit title is cut short; the freshness lines always read in full.
                     deployLines(deploy, branch, Instant.now()).forEach {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            maxLines = if (it.startsWith("“")) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
