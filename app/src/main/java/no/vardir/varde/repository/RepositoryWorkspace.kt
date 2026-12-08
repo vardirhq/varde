@@ -67,6 +67,8 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
     var rerunning by remember { mutableStateOf(false) }
     // The overview also shows a README preview; a missing README just means no card.
     var readme by remember(repo.id) { mutableStateOf<Readme?>(null) }
+    // And the repository's Pages site, when its workflows or settings show one.
+    var pagesSite by remember(repo.id) { mutableStateOf<PagesSite?>(null) }
     var diffComments by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var diffCommentWarning by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -85,6 +87,11 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
     LaunchedEffect(repo.id, route, generation) {
         if (page != WorkspacePage.Overview) return@LaunchedEffect
         readme = try { parseReadme(github.load(repoApi(repo) + "/readme").body) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
+    LaunchedEffect(repo.id, payload) {
+        val body = payload?.body
+        if (page != WorkspacePage.Overview || body == null) return@LaunchedEffect
+        pagesSite = findPagesSite(github, repo, runCatching { JSONObject(body).optBoolean("has_pages") }.getOrDefault(false))
     }
     LaunchedEffect(repo.id, route, generation) {
         diffComments = emptyMap()
@@ -217,12 +224,15 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
                         }
                     }
                     is WorkspacePage.Files -> fileItems(github, repo, page, response.body) { navigate(it) }
-                    else -> linkItems(page, response, repo, readme, diffComments, diffCommentWarning, rerunning,
+                    else -> linkItems(page, response, repo, readme, pagesSite, diffComments, diffCommentWarning, rerunning,
                         onNavigate = { navigate(it) }, onOpenUrl = { runCatching { uri.openUri(it) } },
                         onHandover = { showHandover = true }, onComment = { writeKind = WriteKind.COMMENT }, onRerun = { confirmRerun = true },
                         onRunWorkflow = { runWorkflow = true }, onCommentLine = if (response.cached) null else { path, line -> lineComment = LineComment(path,
                                 line) },
-                        runBuilds = { runId -> item(key = "run-builds") { RunBuilds(github, repo, runId) } },
+                        runBuilds = { runId ->
+                            item(key = "run-site") { RunPagesSite(github, repo, runId) { runCatching { uri.openUri(it) } } }
+                            item(key = "run-builds") { RunBuilds(github, repo, runId) }
+                        },
                         runExtras = { runId ->
                             item { CancelRun(github, repo, runId, onDone = ::done) }
                             item { SectionHeader("Not going to fix it?") }
