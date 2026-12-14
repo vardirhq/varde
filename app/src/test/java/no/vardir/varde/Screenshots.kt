@@ -86,6 +86,7 @@ class Screenshots {
         "status%3Afailure" in path -> search(Triple(sindri, 91, "Upgrade to Kotlin 2.4"))
         "mentions" in path -> search(Triple(varde, 27, "Release notes summaries are too long"))
         "is%3Amerged" in path -> search(Triple(varde, 24, "Missions and decisions"), Triple(varde, 25, "Release requirements"), Triple(sindri, 86, "Audio mixer"))
+        "order=desc" in path && "is%3Aopen" in path -> search(Triple(varde, 42, "Offline sync for the inbox"), Triple(sindri, 88, "Physics: fixed timestep for rigid bodies"))
         "is%3Aopen" in path -> search(Triple(sindri, 70, "Experimental Vulkan backend"))
         "actions/runs" in path && "sindri-api" in path -> JSONObject().put("workflow_runs", org.json.JSONArray().put(JSONObject().put("workflow_id", 1)
             .put("name", "Deploy").put("conclusion", "failure").put("head_branch", "main").put("event", "push").put("updated_at", ago(1))
@@ -190,15 +191,16 @@ class Screenshots {
         File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun inboxScreen(dark: Boolean, name: String) {
+    private fun inboxScreen(dark: Boolean, name: String, pulls: Boolean = false) {
         val r = repositories(); val p = portfolio(); val d = delegations()
         val dismissed = DismissedItems(context).apply { open(user) }
         val inbox = inbox(r)
-        shot(name, dark) { InboxScreen(sync, user, inbox, r, p, d, dismissed, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}) }
+        shot(name, dark) { InboxScreen(sync, user, inbox, r, p, d, dismissed, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, github, pulls) }
     }
 
     @Test fun inbox() = inboxScreen(false, "01-inbox")
     @Test fun inboxDark() = inboxScreen(true, "02-inbox-dark")
+    @Test fun openPulls() = inboxScreen(false, "01-open-pulls", true)
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi") @Test fun inboxFull() = inboxScreen(false, "03-inbox-full")
 
     @Test fun products() {
