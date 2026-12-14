@@ -218,6 +218,7 @@ class Screenshots {
     }
 
     @Test fun inbox() = inboxScreen(false, "01-inbox")
+    @Config(qualifiers = "w320dp-h640dp-xhdpi") @Test fun inboxNarrow() = inboxScreen(false, "01-inbox-narrow")
     @Test fun inboxDark() = inboxScreen(true, "02-inbox-dark")
     @Test fun openPulls() = inboxScreen(false, "01-open-pulls", 1)
     @Test fun ci() = inboxScreen(false, "01-ci", 2)
@@ -237,6 +238,14 @@ class Screenshots {
             val current = parseArtifacts(respond("actions/artifacts")).single()
             shot("11-gallery") { Column { ArtifactGallery(github, varde, current, archive) } }
         } finally { file.delete() }
+    }
+
+    @Test fun validation() {
+        val build = no.vardir.varde.builds.InstalledBuild(1, "varde-debug", "0.2.0", ago(0), "main", "a".repeat(40), 42)
+        shot("12-validation") {
+            NoteFields(true, build, varde, true, build.sha, false, CommitCheck(null, "Commit aaaaaaa contains all 2 tracked merge commits."),
+                NoteKind.Passed, "Opened the inbox in airplane mode.", {}, {}, {}, {})
+        }
     }
 
     @Test fun previews() {

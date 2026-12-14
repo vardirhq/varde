@@ -73,7 +73,7 @@ class MissionsTest {
         val find = { id: String -> if (id == merged.id) merged else null }
         assertEquals("Validate", missionStatus(linked, find, emptyMap()).label)
         assertTrue(missionStatus(linked, find, emptyMap()).detail.contains("#12"))
-        assertEquals("Validated", missionStatus(linked.withNote(NoteKind.Passed, "OK on Pixel", at), find, emptyMap()).label)
+        assertEquals("Validate", missionStatus(linked.withNote(NoteKind.Passed, "OK on Pixel", at), find, emptyMap()).label)
         val failed = linked.withNote(NoteKind.Failed, "Crashes on start\nsteps", at)
         assertEquals("Validation failed", missionStatus(failed, find, emptyMap()).label)
         assertEquals("Crashes on start", missionStatus(failed, find, emptyMap()).detail)

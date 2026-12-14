@@ -59,12 +59,12 @@ internal fun encodeProducts(products: List<Product>): String {
             .put("milestones", p.milestones).put("ideas", p.ideas).put("repositories", ids).put("focused", p.focused)
             .put("releaseChecks", p.releaseChecks?.let { checks -> JSONArray().apply { checks.forEach { put(it.name) } } } ?: JSONObject.NULL))
     }
-    return JSONObject().put("version", 3).put("products", array).toString()
+    return JSONObject().put("version", 4).put("products", array).toString()
 }
 
 internal fun decodeProducts(raw: String): List<Product> {
     val root = JSONObject(raw)
-    require(root.getInt("version") in 1..3) { "Unsupported portfolio version" }
+    require(root.getInt("version") in 1..4) { "Unsupported portfolio version" }
     val array = root.getJSONArray("products")
     val products = (0 until array.length()).map { index ->
         val p = array.getJSONObject(index)

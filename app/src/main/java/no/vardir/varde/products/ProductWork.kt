@@ -14,7 +14,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import no.vardir.varde.builds.InstalledBuilds
-import no.vardir.varde.builds.describeBuild
 import java.util.UUID
 import no.vardir.varde.delegation.DelegationTracker
 import no.vardir.varde.delegation.label
@@ -61,9 +60,10 @@ internal fun ProductWork(
             onUncertain = { uncertainIssues = uncertainIssues + d.item.id }, onCreated = { url ->
                 portfolio.save(product.copy(work = product.work.map { if (it.id == d.item.id) it.copy(url = url) else it }))
             })
-        is WorkDialog.Note -> NoteDialog(d.validation, d.item.repoId?.let { InstalledBuilds.find(context, it) }?.let(::describeBuild),
-            onCancel = { dialog = null }) { kind, text ->
-            if (update(d.item.withNote(kind, text, now()))) dialog = null
+        is WorkDialog.Note -> NoteDialog(d.validation, d.item.repoId?.let { InstalledBuilds.find(context, it) },
+            github, repos.firstOrNull { it.id == d.item.repoId }, d.item.delegationIds.mapNotNull(delegations::find).filter { it.outcome == "merged" },
+            onCancel = { dialog = null }) { kind, text, evidence ->
+            if (update(d.item.withNote(kind, text, now(), evidence))) dialog = null
         }
         is WorkDialog.Decide -> DecisionDialog(d.item, onCancel = { dialog = null }) { option, rationale ->
             if (update(d.item.decide(option, rationale, now()))) dialog = null
@@ -220,6 +220,9 @@ private fun WorkHistory(log: List<WorkNote>) {
     shown.forEach { note ->
         Text("${note.at.take(10)} · ${note.kind.label}", style = MaterialTheme.typography.labelMedium,
             color = if (note.kind == NoteKind.Failed) VardeTheme.colors.danger else MaterialTheme.colorScheme.onSurfaceVariant)
+        note.evidence?.let { proof ->
+            Text("Tested ${proof.tested.take(12)} · ${proof.covered.size} merges confirmed", style = MaterialTheme.typography.labelMedium)
+        }
         Text(note.text, style = MaterialTheme.typography.bodySmall)
     }
     if (log.size > 3) TextButton(onClick = { all = !all }) { Text(if (all) "Show less" else "Show all ${log.size}") }

@@ -28,7 +28,7 @@ internal enum class NoteKind(val label: String) {
 }
 
 /** One dated entry in a work item's history. [at] is an ISO-8601 instant. */
-internal data class WorkNote(val at: String, val kind: NoteKind, val text: String)
+internal data class WorkNote(val at: String, val kind: NoteKind, val text: String, val evidence: TestEvidence? = null)
 
 internal const val MaxNoteLength = 4000
 internal const val MaxNotes = 200
@@ -38,9 +38,11 @@ internal fun encodeWorkItem(w: WorkItem): JSONObject = JSONObject().put("id", w.
     .put("repoId", w.repoId ?: JSONObject.NULL).put("acceptance", w.acceptance).put("constraints", w.constraints)
     .put("questions", w.questions).put("delegations", JSONArray().apply { w.delegationIds.forEach { put(it) } })
     .put("options", w.options).put("decision", w.decision).put("createdAt", w.createdAt)
-    .put("log", JSONArray().apply { w.log.forEach { put(JSONObject().put("at", it.at).put("kind", it.kind.name).put("text", it.text)) } })
+    .put("log", JSONArray().apply { w.log.forEach {
+        put(JSONObject().put("at", it.at).put("kind", it.kind.name).put("text", it.text).put("evidence", it.evidence?.encode()))
+    } })
 
-/** Reads version 1–3 work items; fields added later default to empty. Unknown note kinds are rejected, not dropped. */
+/** Reads version 1–4 work items; fields added later default to empty. Unknown note kinds are rejected, not dropped. */
 internal fun decodeWorkItem(o: JSONObject): WorkItem {
     val delegations = o.optJSONArray("delegations") ?: JSONArray()
     val log = o.optJSONArray("log") ?: JSONArray()
@@ -53,16 +55,17 @@ internal fun decodeWorkItem(o: JSONObject): WorkItem {
         options = o.optString("options", ""), decision = o.optString("decision", ""), createdAt = o.optString("createdAt", ""),
         log = (0 until log.length()).map { i ->
             val n = log.getJSONObject(i)
-            WorkNote(n.getString("at"), NoteKind.valueOf(n.getString("kind")), n.getString("text"))
+            WorkNote(n.getString("at"), NoteKind.valueOf(n.getString("kind")), n.getString("text"),
+                if (n.isNull("evidence")) null else decodeEvidence(n.getJSONObject("evidence")))
         },
     )
 }
 
 /** Appends a history entry, keeping the newest [MaxNotes]. Blank text is ignored. */
-internal fun WorkItem.withNote(kind: NoteKind, text: String, at: String): WorkItem {
+internal fun WorkItem.withNote(kind: NoteKind, text: String, at: String, evidence: TestEvidence? = null): WorkItem {
     val trimmed = text.trim().take(MaxNoteLength)
     if (trimmed.isBlank()) return this
-    return copy(log = (log + WorkNote(at, kind, trimmed)).takeLast(MaxNotes))
+    return copy(log = (log + WorkNote(at, kind, trimmed, evidence)).takeLast(MaxNotes))
 }
 
 /** Links a delegation to a mission and records it in the history. */
@@ -102,8 +105,7 @@ internal fun missionStatus(item: WorkItem, find: (String) -> Delegation?, status
     val stages = linked.mapNotNull { (d,
             s) -> s?.stage ?: if (d.outcome == "merged") DelegationStage.Merged else if (d.outcome == "closed") DelegationStage.Closed else null }
     val validation = item.lastValidation()
-    val mergedAfterValidation = linked.any { (d, s) -> (s?.stage == DelegationStage.Merged || d.outcome == "merged") } &&
-        (validation == null || item.log.indexOf(validation) < item.log.indexOfLast { it.kind == NoteKind.Delegated })
+    val evidence = validationState(item, find, statuses)
     fun pull(stage: DelegationStage) = linked.firstOrNull { (d, s) -> (s?.stage ?: DelegationStage.Unknown) == stage || (stage == DelegationStage.Merged &&
             d.outcome == "merged") }
         ?.first?.pullNumber?.let { " (#$it)" }.orEmpty()
@@ -115,7 +117,10 @@ internal fun missionStatus(item: WorkItem, find: (String) -> Delegation?, status
         DelegationStage.InProgress in stages -> MissionStatus("In progress", StatusTone.Pending,
                 "An agent is working on it${pull(DelegationStage.InProgress)}.")
         DelegationStage.Waiting in stages -> MissionStatus("Delegated", StatusTone.Pending, "Waiting for the agent's pull request.")
-        mergedAfterValidation -> MissionStatus("Validate", StatusTone.Pending, "Merged${pull(DelegationStage.Merged)}; validate it and record the result.")
+        evidence == ValidationState.Waiting -> MissionStatus("Validate", StatusTone.Pending,
+            "Merged${pull(DelegationStage.Merged)}. Record a test after the latest merge.")
+        evidence == ValidationState.Unknown && validation?.kind == NoteKind.Passed ->
+            MissionStatus("Validate", StatusTone.Pending, "Check the tracked PR and record the commit you tested.")
         validation?.kind == NoteKind.Failed -> MissionStatus("Validation failed", StatusTone.Failure, validation.text.lineSequence().first())
         validation?.kind == NoteKind.Passed -> MissionStatus("Validated", StatusTone.Success, "Validation passed; mark it done when finished.")
         item.delegationIds.isNotEmpty() && linked.isEmpty() -> MissionStatus("Not tracked", StatusTone.Neutral, "Its delegations are no longer tracked.")

@@ -106,10 +106,18 @@ internal fun InboxScreen(
         item { Hero(user, count, loading = inbox.feedLoading || (sync.busy && !inbox.assignedLoaded)) }
         item { SyncStatus(sync, Modifier.padding(horizontal = ScreenGutter)) }
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = ScreenGutter), verticalAlignment = Alignment.CenterVertically) {
-                TabRow(selectedTabIndex = tab, modifier = Modifier.weight(1f)) {
-                    listOf("Attention", "Open PRs", "CI").forEachIndexed { index, label ->
-                        Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val slot = maxWidth / 3
+                    // Keep equal widths when they fit. At larger font scales let each label claim more space and scroll.
+                    ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+                        listOf("Attention", "Open PRs", "CI").forEachIndexed { index, label ->
+                            Tab(selected = tab == index, onClick = { tab = index },
+                                modifier = Modifier.widthIn(min = slot).heightIn(min = 48.dp)) {
+                                Text(label, Modifier.padding(horizontal = 6.dp), maxLines = 1, softWrap = false,
+                                    style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
                     }
                 }
                 IconButton(onClick = { if (tab == 0) sync.refresh() else reload++ },

@@ -31,6 +31,8 @@ internal data class Delegation(
     val done: Boolean = false,
     /** "merged" or "closed" once GitHub showed the pull request finished; blank when unknown or marked done by hand. */
     val outcome: String = "",
+    val mergedAt: String = "",
+    val mergeSha: String = "",
 )
 
 internal enum class DelegationStage(val label: String, val tone: StatusTone) {
@@ -99,28 +101,29 @@ internal suspend fun checkDelegation(d: Delegation, repo: Repo?, load: suspend (
             parseCheckRuns(result.body, result.cached)
         }.getOrElse { if (it is CancellationException) throw it else null }
         val status = delegationStatus(current, pr, checks)
+        if (pr.merged) current = current.copy(mergedAt = pr.mergedAt, mergeSha = pr.mergeSha)
         current to if (prResponse.cached) status.copy(detail = status.detail + " (cached)") else status
     } catch (e: CancellationException) { throw e }
     catch (e: Unauthorized) { throw e }
     catch (_: Exception) { d to DelegationStatus(DelegationStage.Unknown, "Couldn't check GitHub for this delegation.") }
 }
 
-internal fun encodeDelegations(items: List<Delegation>): String = JSONObject().put("version", 1).put("delegations", JSONArray().apply {
+internal fun encodeDelegations(items: List<Delegation>): String = JSONObject().put("version", 2).put("delegations", JSONArray().apply {
     items.forEach { d ->
         put(JSONObject().put("id", d.id).put("repoId", d.repoId).put("repository", d.repository).put("title", d.title)
             .put("createdAt", d.createdAt).put("pullNumber", d.pullNumber ?: JSONObject.NULL).put("startSha", d.startSha).put("done", d.done)
-            .put("outcome", d.outcome))
+            .put("outcome", d.outcome).put("mergedAt", d.mergedAt).put("mergeSha", d.mergeSha))
     }
 }).toString()
 
 internal fun decodeDelegations(raw: String): List<Delegation> {
     val root = JSONObject(raw)
-    require(root.getInt("version") == 1) { "Unsupported delegation data" }
+    require(root.getInt("version") in 1..2) { "Unsupported delegation data" }
     val array = root.getJSONArray("delegations")
     return (0 until array.length()).map { i ->
         val o = array.getJSONObject(i)
         Delegation(o.getString("id"), o.getLong("repoId"), o.getString("repository"), o.getString("title"), o.optString("createdAt"),
             if (o.isNull("pullNumber")) null else o.optInt("pullNumber").takeIf { it > 0 }, o.optString("startSha"), o.optBoolean("done"),
-            o.optString("outcome").takeIf { it == "merged" || it == "closed" }.orEmpty())
+            o.optString("outcome").takeIf { it == "merged" || it == "closed" }.orEmpty(), o.optString("mergedAt"), o.optString("mergeSha"))
     }.also { list -> require(list.all { isTrackingId(it.id) } && list.map { it.id }.distinct().size == list.size) { "Invalid delegation data" } }
 }
