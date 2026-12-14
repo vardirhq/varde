@@ -78,7 +78,8 @@ private fun Frame(archive: ImageArchive, name: String, label: String, modifier: 
         when {
             bitmap == null -> LinearProgressIndicator()
             image == null -> Text("Image unavailable or over the preview limit (12 MB).")
-            else -> Image(image, "$label · $name", Modifier.fillMaxWidth().heightIn(max = 560.dp))
+            else -> Image(image, "$label · $name", Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                .aspectRatio(image.width.toFloat() / image.height))
         }
     }
 }
