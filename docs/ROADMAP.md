@@ -12,3 +12,5 @@
 9. Command center: missions, decisions and validation connected to delegation; then project intelligence and configurable release readiness. Phases, acceptance criteria and status are in [COMMAND_CENTER.md](COMMAND_CENTER.md).
 
 Foundation acceptance: install APK, sign in with GitHub, cancel login, restore session, list accessible personal and organization repositories, filter by owner, refresh, sign out. Test on physical Android. No client secret in APK. CI must compile and run unit tests. Later phases are not implemented by the foundation.
+
+10. [Mobile feature audit](FEATURE_AUDIT.md) — PR review, CI monitoring, artifact comparison and prioritized follow-ups.

@@ -109,7 +109,7 @@ internal val WorkspacePage.title: String get() = when (this) {
     WorkspacePage.Pulls -> "Pull requests"
     WorkspacePage.Runs -> "Workflow runs"
     WorkspacePage.Releases -> "Releases"
-    is WorkspacePage.Builds -> if (sha == null) "Install a build" else "Builds of this pull request"
+    is WorkspacePage.Builds -> if (sha == null) "Builds and images" else "PR builds and images"
     is WorkspacePage.Issue -> "Issue #$number"
     is WorkspacePage.IssueComments -> "Issue conversation"
     is WorkspacePage.Pull -> "Pull request #$number"

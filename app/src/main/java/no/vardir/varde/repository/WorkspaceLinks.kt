@@ -114,7 +114,7 @@ internal fun workspaceLinks(page: WorkspacePage, body: String): List<WorkspaceLi
             WorkspaceLink("Pull requests", "Review changes and checks", WorkspacePage.Pulls.route),
             WorkspaceLink("Workflows", "Runs, jobs and logs", WorkspacePage.Runs.route),
             WorkspaceLink("Releases", "What's unreleased, and drafting the next release", WorkspacePage.Releases.route),
-            WorkspaceLink("Install a build", "Download and install an APK from a release or a workflow run", WorkspacePage.Builds().route),
+            WorkspaceLink("Builds and images", "Install an APK or compare workflow screenshots", WorkspacePage.Builds().route),
             WorkspaceLink("Docs", "README, guides and other markdown documents", WorkspacePage.Docs.route),
             WorkspaceLink("Files", "Browse repository files", WorkspacePage.Files("").route),
         )

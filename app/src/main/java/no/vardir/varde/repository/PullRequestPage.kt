@@ -51,7 +51,7 @@ internal fun PullRequestPage(
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         checksLoading = false
     }
-    val verdict = pullVerdict(pr, checks)
+    val verdict = pullVerdict(pr, if (cached) null else checks)
     val now = remember(pr) { java.time.Instant.now() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // What it is
@@ -103,7 +103,7 @@ internal fun PullRequestPage(
         SectionHeader("Act")
         OutlinedButton(onClick = onHandover, modifier = Modifier.fillMaxWidth()) { Text("Prepare agent handover") }
         if (pr.open && pr.headSha.isNotBlank()) OutlinedButton(onClick = { onNavigate(WorkspacePage.Builds(pr.headSha).route) },
-            modifier = Modifier.fillMaxWidth()) { Text("Install a build of this PR") }
+            modifier = Modifier.fillMaxWidth()) { Text("Builds and screenshots") }
         when {
             cached -> Notice("Actions unavailable offline", "Reconnect and refresh before submitting GitHub actions.")
             !pr.open -> OutlinedButton(onClick = { onAction(WriteKind.COMMENT) }, modifier = Modifier.fillMaxWidth()) { Text("Add comment") }

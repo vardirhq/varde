@@ -95,6 +95,7 @@ private fun VardeNavHost(vm: AppViewModel, nav: NavHostController, modifier: Mod
     NavHost(nav, startDestination = InboxRoute, modifier = modifier) {
         composable<InboxRoute> {
             InboxScreen(vm, vm.user, vm.inbox, repositories, portfolio, vm.delegations, vm.dismissed, github = vm.github,
+                onRun = { repo, run -> nav.navigate(RepositoryRoute(repo, "run:$run")) },
                 onDelegationsChanged = vm::refreshDelegations,
                 onOpenItem = openAttention, onOpenPull = { repoId, number -> nav.navigate(RepositoryRoute(repoId,
                         "pull:$number")) }, onOpenProduct = { nav.navigate(ProductRoute(it.id)) },

@@ -64,6 +64,18 @@ internal class NotificationPrefs(context: Context) {
     }
 
     private fun key(user: String) = user.lowercase(Locale.ROOT)
+    private fun watchKey(user: String) = "watch-v1:${key(user)}:"
+    fun watches(user: String): Map<Long, Long> {
+        val prefix = watchKey(user)
+        return prefs.all.mapNotNull { (k, value) ->
+            if (k.startsWith(prefix) && value is Long) k.removePrefix(prefix).toLongOrNull()?.let { it to value } else null
+        }.toMap()
+    }
+    fun watch(user: String, run: Long, repo: Long, on: Boolean) {
+        val k = watchKey(user) + run
+        if (on) prefs.edit().putLong(k, repo).apply() else prefs.edit().remove(k).apply()
+    }
+
     fun seen(user: String): Set<String> = prefs.getStringSet("${key(user)}:seen", emptySet()).orEmpty()
     fun seeded(user: String): Boolean = prefs.getBoolean("${key(user)}:seeded", false)
     fun remember(user: String, seen: Set<String>) {
@@ -76,7 +88,7 @@ internal class NotificationPrefs(context: Context) {
     /** Forgets everything account-specific, e.g. on sign-out. Settings stay. */
     fun forgetAccounts() {
         val editor = prefs.edit()
-        prefs.all.keys.filter { it.endsWith(":seen") || it.endsWith(":seeded") }.forEach { editor.remove(it) }
+        prefs.all.keys.filter { it.startsWith("watch-v1:") || it.endsWith(":seen") || it.endsWith(":seeded") }.forEach { editor.remove(it) }
         editor.remove("lastCheck").remove("lastResult").apply()
         lastCheck = 0; lastResult = ""
     }
@@ -193,7 +205,15 @@ internal class InboxCheckWorker(context: Context, params: WorkerParameters) : Co
             val decision = decideAlerts(attentionAlerts(items) + delegationAlerts(checked), settings.seen(user), settings.categories,
                 firstRun = !settings.seeded(user), complete = complete)
             settings.remember(user, decision.seen)
+            val watched = if (AlertCategory.Watched in settings.categories && VardeNotifications.canPost(context)) {
+                finishedWatches(settings.watches(user), repositories.included) { cache.get(it) }
+            } else emptyList()
+            val active = settings.watches(user)
+            val finished = watched.filter { active[it.id] == it.repo.id }
             VardeNotifications.post(context, decision.post)
+            // A watch should open its run even if unrelated alerts were grouped into a summary.
+            finished.forEach { VardeNotifications.post(context, listOf(it.completionAlert())) }
+            finished.forEach { settings.watch(user, it.id, it.repo.id, false) }
             settings.recordCheck(when {
                 !VardeNotifications.canPost(context) -> "Checked, but Android is blocking Varde's notifications."
                 complete -> "Checked GitHub."

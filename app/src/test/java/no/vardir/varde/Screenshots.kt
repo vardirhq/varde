@@ -5,6 +5,14 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import no.vardir.varde.builds.ArtifactGallery
+import no.vardir.varde.builds.ImageArchive
+import no.vardir.varde.builds.imageNames
+import no.vardir.varde.builds.parseArtifacts
+import no.vardir.varde.ui.landscapePixels
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -88,6 +96,16 @@ class Screenshots {
         "is%3Amerged" in path -> search(Triple(varde, 24, "Missions and decisions"), Triple(varde, 25, "Release requirements"), Triple(sindri, 86, "Audio mixer"))
         "order=desc" in path && "is%3Aopen" in path -> search(Triple(varde, 42, "Offline sync for the inbox"), Triple(sindri, 88, "Physics: fixed timestep for rigid bodies"))
         "is%3Aopen" in path -> search(Triple(sindri, 70, "Experimental Vulkan backend"))
+        "actions/artifacts" in path -> """{"artifacts":[{"id":2,"name":"screenshots","size_in_bytes":930000,"workflow_run":{"head_sha":"abc1234def","id":33}}]}"""
+        "actions/runs?per_page=20" in path -> {
+            val active = "/sindri/" in path
+            val failed = "sindri-api" in path
+            val id = repos.first { "/${it.name}/" in path }.id
+            JSONObject().put("workflow_runs", org.json.JSONArray().put(JSONObject().put("id", id).put("run_number", 100 + id)
+                .put("name", if (active) "Engine tests" else if (failed) "Deploy" else "Android").put("head_branch", "main").put("head_sha", "abc1234def")
+                .put("status", if (active) "in_progress" else "completed").put("conclusion", if (active) "" else if (failed) "failure" else "success")
+                .put("updated_at", ago(0, id)).put("run_started_at", ago(0, id + 1)))).toString()
+        }
         "actions/runs" in path && "sindri-api" in path -> JSONObject().put("workflow_runs", org.json.JSONArray().put(JSONObject().put("workflow_id", 1)
             .put("name", "Deploy").put("conclusion", "failure").put("head_branch", "main").put("event", "push").put("updated_at", ago(1))
             .put("html_url", "https://github.com/vardirhq/sindri-api/actions/runs/777"))).toString()
@@ -104,10 +122,11 @@ class Screenshots {
         path.endsWith("varde/commits/4e1f9a2c0b") -> JSONObject().put("sha", "4e1f9a2c0b")
             .put("commit", JSONObject().put("message", "Docs: explain release requirements")).toString()
         path == "repos/vardirhq/varde/pages" -> JSONObject().put("html_url", "https://vardirhq.github.io/varde/").put("build_type", "workflow").toString()
+        path.endsWith("/pulls/88") -> respond("repos/vardirhq/varde/pulls/42").let { JSONObject(it).put("number", 88).toString() }
         path.endsWith("/pulls/42") -> JSONObject().put("number", 42).put("title", "Offline sync for the inbox").put("state", "open").put("draft", false)
             .put("merged", false).put("user", JSONObject().put("login", "claude")).put("head", JSONObject().put("ref", "claude/offline").put("sha", "abc1234def"))
             .put("base", JSONObject().put("ref", "main")).put("html_url", "https://github.com/vardirhq/varde/pull/42").put("body", "Tracking ID: vardeabcd1234\n\nAdds offline sync.")
-            .put("additions", 420).put("deletions", 37).put("changed_files", 12).put("commits", 5).put("mergeable_state", "clean").toString()
+            .put("additions", 420).put("deletions", 37).put("changed_files", 12).put("commits", 5).put("mergeable", true).put("mergeable_state", "clean").toString()
         "check-runs" in path -> JSONObject().put("total_count", 3).put("check_runs", org.json.JSONArray()
             .put(JSONObject().put("name", "build").put("status", "completed").put("conclusion", "success"))
             .put(JSONObject().put("name", "rules").put("status", "completed").put("conclusion", "success"))
@@ -191,17 +210,40 @@ class Screenshots {
         File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun inboxScreen(dark: Boolean, name: String, pulls: Boolean = false) {
+    private fun inboxScreen(dark: Boolean, name: String, tab: Int = 0) {
         val r = repositories(); val p = portfolio(); val d = delegations()
         val dismissed = DismissedItems(context).apply { open(user) }
         val inbox = inbox(r)
-        shot(name, dark) { InboxScreen(sync, user, inbox, r, p, d, dismissed, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, github, pulls) }
+        shot(name, dark) { InboxScreen(sync, user, inbox, r, p, d, dismissed, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, github, { _, _ -> }, tab) }
     }
 
     @Test fun inbox() = inboxScreen(false, "01-inbox")
     @Test fun inboxDark() = inboxScreen(true, "02-inbox-dark")
-    @Test fun openPulls() = inboxScreen(false, "01-open-pulls", true)
+    @Test fun openPulls() = inboxScreen(false, "01-open-pulls", 1)
+    @Test fun ci() = inboxScreen(false, "01-ci", 2)
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi") @Test fun inboxFull() = inboxScreen(false, "03-inbox-full")
+
+    @Test fun gallery() {
+        val file = File.createTempFile("gallery", ".zip", context.cacheDir)
+        try {
+            ZipOutputStream(file.outputStream()).use { out ->
+                for (night in listOf(false, true)) {
+                    out.putNextEntry(ZipEntry(if (night) "night.png" else "day.png"))
+                    Bitmap.createBitmap(landscapePixels(7L, night), 240, 90, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out)
+                    out.closeEntry()
+                }
+            }
+            val archive = ImageArchive(file, imageNames(file))
+            val current = parseArtifacts(respond("actions/artifacts")).single()
+            shot("11-gallery") { Column { ArtifactGallery(github, varde, current, archive) } }
+        } finally { file.delete() }
+    }
+
+    @Test fun previews() {
+        shot("01-previews") {
+            no.vardir.varde.builds.BuildsPage(github, varde, respond("actions/artifacts"), false, "abc1234def")
+        }
+    }
 
     @Test fun products() {
         val r = repositories(); val p = portfolio(); val insights = ProductInsights(); val inbox = inbox(r)

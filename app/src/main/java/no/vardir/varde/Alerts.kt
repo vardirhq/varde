@@ -11,6 +11,7 @@ import no.vardir.varde.repository.title
 
 /** Notification categories the user can switch on or off. */
 internal enum class AlertCategory(val label: String, val detail: String) {
+    Watched("Watched runs", "A workflow run you chose to watch finished."),
     Failures("Failing checks and workflows", "A pull request's checks or a workflow's latest run failed."),
     Reviews("Review requests", "Someone asked for your review."),
     Delegations("Delegated work", "An agent's pull request is ready for review or its checks fail."),

@@ -112,6 +112,9 @@ internal fun pullVerdict(pr: PullRequest, checks: CheckSummary?): Verdict {
         checks.pending > 0 -> v(StatusTone.Pending, "${plural(checks.pending, "check")} running", checkLine)
         pr.mergeableState == "behind" -> v(StatusTone.Pending, "Behind ${pr.baseRef}", "Update the branch before merging. $checkLine")
         pr.mergeableState == "blocked" -> v(StatusTone.Pending, "Blocked", "Branch protection requires something else, such as an approving review. $checkLine")
+        checks.cached || checks.truncated -> v(StatusTone.Neutral, "Checks unknown", checkLine)
+        pr.mergeable != true || pr.mergeableState != "clean" -> v(StatusTone.Neutral, "Merge status uncertain", checkLine)
+        checks.total != checks.passed -> v(StatusTone.Neutral, "Review checks", checkLine)
         checks.total == 0 -> v(StatusTone.Neutral, "No checks", "No check runs were reported for the head commit.", ready = pr.mergeable == true)
         else -> v(StatusTone.Success, "Ready to merge", checkLine, ready = pr.mergeable != false)
     }

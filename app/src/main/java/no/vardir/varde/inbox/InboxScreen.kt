@@ -62,7 +62,7 @@ internal fun InboxScreen(
     delegations: DelegationTracker, dismissed: DismissedItems, onDelegationsChanged: () -> Unit, onOpenItem: (AttentionItem) -> Unit, onOpenPull: (Long,
             Int) -> Unit,
     onOpenProduct: (Product) -> Unit, onOpenWork: (String, String) -> Unit, onShowProducts: () -> Unit,
-    github: GitHubApi, initiallyShowPulls: Boolean = false,
+    github: GitHubApi, onRun: (Long, Long) -> Unit, initialTab: Int = 0,
 ) {
     val delegated = inboxDelegations(delegations)
     // A tracked pull request is shown once, under Delegated, with its delegation status.
@@ -92,32 +92,48 @@ internal fun InboxScreen(
     }
     val now = remember(inbox.feedItems, inbox.assigned) { java.time.Instant.now() }
     val focused = portfolio.products.filter { it.focused }.sortedBy { it.name.lowercase() }
-    var showPulls by rememberSaveable(user) { mutableStateOf(initiallyShowPulls) }
+    var tab by rememberSaveable(user) { mutableIntStateOf(initialTab) }
+    var runFilter by rememberSaveable { mutableStateOf(RunFilter.All) }
+    var pullFilter by rememberSaveable { mutableStateOf(PullFilter.All) }
+    var limit by rememberSaveable { mutableIntStateOf(10) }
+    val showPulls = tab == 1
     var reload by remember { mutableIntStateOf(0) }
     val repos = repositories.included
     val overview = if (showPulls) rememberOpenPulls(github, repos, reload) else null
+    val ci = if (tab == 2) rememberCi(github, repos, reload) else null
+    val details = if (overview != null) rememberDetails(github, repos, overview, reload, limit) else emptyMap()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Hero(user, count, loading = inbox.feedLoading || (sync.busy && !inbox.assignedLoaded)) }
         item { SyncStatus(sync, Modifier.padding(horizontal = ScreenGutter)) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = ScreenGutter), verticalAlignment = Alignment.CenterVertically) {
-                TabRow(selectedTabIndex = if (showPulls) 1 else 0, modifier = Modifier.weight(1f)) {
-                    Tab(selected = !showPulls, onClick = { showPulls = false }, text = { Text("Needs attention") })
-                    Tab(selected = showPulls, onClick = { showPulls = true }, text = { Text("Open PRs") })
+                TabRow(selectedTabIndex = tab, modifier = Modifier.weight(1f)) {
+                    listOf("Attention", "Open PRs", "CI").forEachIndexed { index, label ->
+                        Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
+                    }
                 }
-                if (!showPulls) IconButton(onClick = { explainOrder = !explainOrder }) {
-                    Icon(Icons.Outlined.Info, contentDescription = if (explainOrder) "Hide how the inbox is ordered" else "How the inbox is ordered",
-                        tint = if (explainOrder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { if (showPulls) reload++ else sync.refresh() },
-                    enabled = if (showPulls) overview != null else !sync.busy) {
-                    Icon(Icons.Default.Refresh, contentDescription = if (showPulls) "Refresh open pull requests" else "Refresh")
+                IconButton(onClick = { if (tab == 0) sync.refresh() else reload++ },
+                    enabled = when (tab) { 0 -> !sync.busy; 1 -> overview != null; else -> ci != null }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                 }
             }
         }
-        if (showPulls) {
-            openPullSection(overview, repos, now, onOpenPull)
+        if (tab == 2) {
+            ciSection(ci, runFilter, { runFilter = it }, user, onRun)
             return@LazyColumn
+        }
+        if (showPulls) {
+            openPullSection(overview, repos, now, onOpenPull, details, pullFilter, { pullFilter = it }, limit) { limit += 10 }
+            return@LazyColumn
+        }
+        item {
+            Row(Modifier.padding(horizontal = ScreenGutter), verticalAlignment = Alignment.CenterVertically) {
+                SectionHeader("Needs attention", Modifier.weight(1f))
+                IconButton(onClick = { explainOrder = !explainOrder }) {
+                    Icon(Icons.Outlined.Info, contentDescription = if (explainOrder) "Hide how the inbox is ordered" else "How the inbox is ordered",
+                        tint = if (explainOrder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         if (explainOrder) item { Notice("How the inbox is ordered", InboxOrderExplanation, modifier = Modifier.padding(horizontal = ScreenGutter)) }
         if (inbox.feedLoading) item { Notice("Checking repositories…", "Looking for review requests, failing checks and workflows.",
