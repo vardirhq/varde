@@ -60,10 +60,22 @@ internal fun assessRelease(
                     attentionRoute(failing.first())?.let { ReleaseAction.OpenRepo(failing.first().repositoryId, it) })
             }
         }
-        ReleaseCheck.MissionsValidated -> fromRecords(check, product.work.filter {
-            it.kind == "Task" && missionStatus(it, find, statuses).label == "Validate" }, "waiting for validation")
+        ReleaseCheck.MissionsValidated -> {
+            val tasks = product.work.filter { it.kind == "Task" }.groupBy { validationState(it, find, statuses) }
+            val waiting = tasks[ValidationState.Waiting].orEmpty() + tasks[ValidationState.Failed].orEmpty()
+            val unknown = tasks[ValidationState.Unknown].orEmpty()
+            when {
+                waiting.isNotEmpty() -> fromRecords(check, waiting, "need a passing test after merge")
+                unknown.isNotEmpty() -> RequirementResult(check, RequirementState.Unknown,
+                    "Check tracking and tested commit for ${unknown.first().title}.", ReleaseAction.OpenWork(unknown.first().id))
+                else -> RequirementResult(check, RequirementState.Met, "No merged missions awaiting validation.")
+            }
+        }
         ReleaseCheck.NoFailedValidation -> fromRecords(check, product.work.filter {
-            it.kind == "Task" && missionStatus(it, find, statuses).label == "Validation failed" }, "with a failed validation")
+            it.kind == "Task" && it.log.any { note -> note.kind == NoteKind.Failed } &&
+                (it.lastValidation()?.kind == NoteKind.Failed ||
+                    validationState(it, find, statuses) !in setOf(ValidationState.Verified, ValidationState.NotRequired))
+        }, "with a failed validation")
         ReleaseCheck.DecisionsMade -> fromRecords(check, product.work.filter { it.kind == "Decision" && !it.done }, "open")
     }
 }
@@ -80,7 +92,10 @@ private fun checksPassing(repos: List<Repo>, readiness: Map<Long, RepoReadiness>
     val failing = repos.filter { (readiness[it.id]?.checks?.failed ?: 0) > 0 }
     if (failing.isNotEmpty()) return RequirementResult(check, RequirementState.Blocking,
         "Failing on " + failing.joinToString { it.name } + ".", ReleaseAction.OpenRepo(failing.first().id, WorkspacePage.Runs.route))
-    val unknown = repos.filter { readiness[it.id]?.checks == null }
+    val unknown = repos.filter {
+        val checks = readiness[it.id]?.checks
+        checks == null || checks.cached || checks.truncated || checks.total == 0 || checks.passed + checks.pending != checks.total
+    }
     val running = repos.filter { (readiness[it.id]?.checks?.pending ?: 0) > 0 }
     return when {
         unknown.isNotEmpty() -> RequirementResult(check, RequirementState.Unknown, "Not checked for " + unknown.joinToString { it.name } + ".")

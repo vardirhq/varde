@@ -35,6 +35,8 @@ internal data class PullRequest(
     val htmlUrl: String,
     /** GraphQL ID, for writes only GraphQL offers. */
     val nodeId: String = "",
+    val mergedAt: String = "",
+    val mergeSha: String = "",
 ) {
     val open get() = state == "open" && !merged
     val status get() = pullState(state, draft, merged)
@@ -66,6 +68,8 @@ internal fun parsePullRequest(body: String): PullRequest {
         updatedAt = jsonText(o, "updated_at"),
         htmlUrl = jsonText(o, "html_url"),
         nodeId = jsonText(o, "node_id"),
+        mergedAt = jsonText(o, "merged_at"),
+        mergeSha = if (o.optBoolean("merged")) jsonText(o, "merge_commit_sha") else "",
     )
 }
 

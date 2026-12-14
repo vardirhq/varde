@@ -136,6 +136,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application), Sy
         if (token == null || user.isBlank()) return
         delegationJob?.cancel()
         delegationJob = viewModelScope.launch {
+            delegations.retainMissionLinks(portfolio.products.flatMap { it.work }.flatMap { it.delegationIds }.toSet())
             try { delegations.refresh(repositories::find, github::load) }
             catch (e: CancellationException) { throw e }
             catch (_: Unauthorized) { reset(); error = "Session expired. Sign in again." }

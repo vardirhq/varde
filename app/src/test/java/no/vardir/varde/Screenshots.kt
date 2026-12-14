@@ -239,6 +239,14 @@ class Screenshots {
         } finally { file.delete() }
     }
 
+    @Test fun validation() {
+        val build = no.vardir.varde.builds.InstalledBuild(1, "varde-debug", "0.2.0", ago(0), "main", "a".repeat(40), 42)
+        shot("12-validation") {
+            NoteFields(true, build, varde, true, build.sha, false, CommitCheck(null, "Commit aaaaaaa contains all 2 tracked merge commits."),
+                NoteKind.Passed, "Opened the inbox in airplane mode.", {}, {}, {}, {})
+        }
+    }
+
     @Test fun previews() {
         shot("01-previews") {
             no.vardir.varde.builds.BuildsPage(github, varde, respond("actions/artifacts"), false, "abc1234def")

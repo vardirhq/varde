@@ -52,3 +52,22 @@ exist. Defer automatic merging, general project management, a terminal, a full I
 
 Reference workflows: [GitHub Mobile](https://docs.github.com/en/get-started/using-github/github-mobile),
 [Graphite PR inbox](https://graphite.com/docs/customize-pr-inbox) and [GitHub CLI artifact downloads](https://cli.github.com/manual/gh_run_download).
+
+## Update 2 — validation evidence
+
+In a mission, choose **Record validation**. Confirm the last build installed from Varde only if you tested it,
+or enter the full commit SHA of the revision you tested. Enter observations and choose pass or fail.
+To correct a result, record a new test. Reopen completed missions with the checkbox to add a test.
+
+* A merged mission needs a passing record dated strictly after every linked merge. The tested revision must
+  equal or descend from every merge commit in the same repository. Varde uses GitHub's compare endpoint for
+  distinct hashes and saves the result with the note. Commit history establishes ancestry only. It cannot
+  prove the APK contents or that a change was not subsequently reverted.
+* A missing link, unavailable merge metadata or unverified pass leaves release readiness unknown. A failed
+  test continues to block the failure requirement until a qualifying pass. Completing a task never waives it.
+  No checks, incomplete checks and cached check data cannot establish a passing default branch.
+* Existing notes remain readable. Older tracked merges are refreshed up to five at a time and linked records
+  are retained beyond the ordinary 50 finished assignments. A portfolio backup still needs matching delegation
+  records to verify its links. Older clients cannot read portfolio version 4 or delegation version 2.
+* On a phone, try a pre-merge build, the exact merge, a later build, an offline comparison and a manual result.
+  After reopening the app, check history and the product release requirements, including a completed failed task.

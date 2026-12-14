@@ -20,10 +20,12 @@ internal class DelegationTracker(context: Context) {
     var checking by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
 
+    private var linked = emptySet<String>()
     val active: List<Delegation> get() = delegations.filterNot { it.done }
     fun find(id: String): Delegation? = delegations.firstOrNull { it.id == id }
 
     fun open(user: String) {
+        linked = emptySet()
         key = user.lowercase(Locale.ROOT)
         statuses = emptyMap()
         delegations = try {
@@ -37,7 +39,8 @@ internal class DelegationTracker(context: Context) {
     private fun persist(updated: List<Delegation>): Boolean {
         if (key.isBlank() || error != null) return false
         // Keep finished delegations for a while, but don't let storage grow without bound.
-        val trimmed = updated.filterNot { it.done } + updated.filter { it.done }.takeLast(50)
+        val kept = updated.filter { it.done && it.id !in linked }.takeLast(50).map { it.id }.toSet()
+        val trimmed = updated.filter { !it.done || it.id in linked || it.id in kept }
         if (!prefs.edit().putString(key, encodeDelegations(trimmed)).commit()) return false
         delegations = trimmed
         return true
@@ -58,13 +61,18 @@ internal class DelegationTracker(context: Context) {
     fun remove(id: String): Boolean { statuses = statuses - id; return persist(delegations.filterNot { it.id == id }) }
 
     /** Checks each active delegation on GitHub. Merged or closed delegations are marked done. Session expiry is rethrown. */
+    fun retainMissionLinks(ids: Set<String>) { linked = ids }
+
     suspend fun refresh(findRepo: (Long) -> Repo?, load: suspend (String) -> CachedResponse) {
         // The caller cancels an older refresh before starting a new one; only the newest clears the flag.
         val run = ++runs
         checking = true
         try {
-            for (d in active.take(25)) {
+            val legacy = delegations.filter { it.id in linked && it.done && it.outcome == "merged" &&
+                it.pullNumber != null && (it.mergeSha.isBlank() || it.mergedAt.isBlank()) }
+            for (d in active.take(25) + legacy.take(5)) {
                 val (updated, status) = checkDelegation(d, findRepo(d.repoId), load)
+                if (find(d.id) != d || (d.done && status.stage != DelegationStage.Merged)) continue
                 statuses = statuses + (d.id to status)
                 val next = if (status.stage.finished) updated.copy(done = true,
                     outcome = if (status.stage == DelegationStage.Merged) "merged" else "closed") else updated

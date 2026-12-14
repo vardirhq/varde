@@ -13,6 +13,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import no.vardir.varde.delegation.label
 import no.vardir.varde.github.Repo
+import no.vardir.varde.github.GitHubApi
+import no.vardir.varde.github.Unauthorized
+import no.vardir.varde.delegation.Delegation
+import no.vardir.varde.builds.InstalledBuild
+import no.vardir.varde.builds.describeBuild
 import no.vardir.varde.repository.title
 import no.vardir.varde.github.validWorkLink
 
@@ -66,31 +71,75 @@ internal fun WorkEditor(item: WorkItem, repos: List<Repo>, onCancel: () -> Unit,
 
 /** Records a note, or a validation result with its observations. */
 @Composable
-internal fun NoteDialog(validation: Boolean, build: String?, onCancel: () -> Unit, onSave: (NoteKind, String) -> Unit) {
+internal fun NoteDialog(
+    validation: Boolean, build: InstalledBuild?, github: GitHubApi, repo: Repo?, merges: List<Delegation>,
+    onCancel: () -> Unit, onSave: (NoteKind, String, TestEvidence?) -> Unit,
+) {
     var kind by remember { mutableStateOf(if (validation) NoteKind.Passed else NoteKind.Note) }
-    // The last build installed from Varde for the mission's repository, so the result can be traced; editable.
-    var text by remember { mutableStateOf(if (validation && build != null) "$build\n\n" else "") }
+    var text by remember { mutableStateOf("") }
+    var sha by remember { mutableStateOf("") }
+    var installed by remember { mutableStateOf(false) }
+    val check = if (validation && repo != null && FullCommit.matches(sha)) key(repo.id, sha, merges) {
+        produceState<CommitCheck?>(null) {
+            try { value = verifyCommit(repo, sha, merges, github::load) }
+            catch (_: Unauthorized) { /* SessionGitHub signs out. */ }
+        }.value
+    } else null
+    val checking = validation && repo != null && FullCommit.matches(sha) && check == null
+    val observations = if (installed && build != null) "$text\n${describeBuild(build)}" else text
     AlertDialog(onDismissRequest = onCancel, title = { Text(if (validation) "Record validation" else "Add note") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (validation) {
-                    Text("Say what you tested and on which build, so the result can be traced.", style = MaterialTheme.typography.bodySmall)
-                    Column(Modifier.selectableGroup()) {
-                        listOf(NoteKind.Passed, NoteKind.Failed).forEach { option ->
-                            Row(Modifier.fillMaxWidth().selectable(kind == option, role = Role.RadioButton) { kind = option },
-                                verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(kind == option, onClick = null)
-                                Text(option.label, Modifier.padding(start = 8.dp))
-                            }
-                        }
+            NoteFields(validation, build, repo, installed, sha, checking, check, kind, text,
+                onInstalled = { installed = it; sha = if (it) build?.sha.orEmpty().lowercase() else "" },
+                onSha = { sha = it.trim().lowercase().take(41) }, onKind = { kind = it }, onText = { text = it.take(MaxNoteLength) })
+        },
+        confirmButton = {
+            TextButton(enabled = !checking && text.isNotBlank() && (sha.isEmpty() || FullCommit.matches(sha)),
+                onClick = { onSave(kind, observations, check?.evidence) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } })
+}
+
+@Composable
+internal fun NoteFields(
+    validation: Boolean, build: InstalledBuild?, repo: Repo?, installed: Boolean, sha: String, checking: Boolean,
+    check: CommitCheck?, kind: NoteKind, text: String, onInstalled: (Boolean) -> Unit, onSha: (String) -> Unit,
+    onKind: (NoteKind) -> Unit, onText: (String) -> Unit,
+) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (validation) {
+            Text("Which revision did you test?", style = MaterialTheme.typography.titleSmall)
+            if (build != null) {
+                Text(describeBuild(build).removePrefix("Tested build: "), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    onInstalled(!installed)
+                }) { Text(if (installed) "Use a different build" else "I tested this build") }
+            }
+            if (repo != null && (!installed || build?.sha.isNullOrBlank())) {
+                OutlinedTextField(sha, onSha, singleLine = true,
+                    label = { Text("Tested commit SHA (optional)") })
+            }
+            val message = when {
+                checking -> "Checking commit history…"
+                check != null -> check.message
+                repo == null -> "Choose an included mission repository to verify a commit."
+                sha.isNotBlank() -> "Enter the full 40-character commit SHA from the tested revision."
+                else -> "You can save observations without a commit. Merged work will remain unverified."
+            }
+            Text(message, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.selectableGroup()) {
+                listOf(NoteKind.Passed, NoteKind.Failed).forEach { option ->
+                    Row(Modifier.fillMaxWidth().selectable(kind == option, role = Role.RadioButton) { onKind(option) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(kind == option, onClick = null)
+                        Text(option.label, Modifier.padding(start = 8.dp))
                     }
                 }
-                OutlinedTextField(text, { text = it.take(MaxNoteLength) }, minLines = 3,
-                    label = { Text(if (validation) "Build, steps and observations" else "Note") })
             }
-        },
-        confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(kind, text) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } })
+        }
+        OutlinedTextField(text, onText, minLines = 3,
+            label = { Text(if (validation) "Build, steps and observations" else "Note") })
+    }
 }
 
 /** Chooses one of a decision's options and records why. */
