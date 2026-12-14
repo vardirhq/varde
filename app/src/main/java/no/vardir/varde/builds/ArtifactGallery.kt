@@ -2,6 +2,11 @@ package no.vardir.varde.builds
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +32,9 @@ import no.vardir.varde.ui.Notice
 internal data class ImageArchive(val file: File, val names: List<String>)
 
 @Composable
-private fun WithArchive(github: GitHubApi, repo: Repo, artifact: BuildArtifact, content: @Composable (ImageArchive) -> Unit) = key(repo.id, artifact.id) {
+private fun WithArchive(
+    github: GitHubApi, repo: Repo, artifact: BuildArtifact, limit: Long = GalleryLimit, content: @Composable (ImageArchive) -> Unit,
+) = key(repo.id, artifact.id) {
     val directory = LocalContext.current.cacheDir
     var archive by remember { mutableStateOf<ImageArchive?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -36,7 +43,7 @@ private fun WithArchive(github: GitHubApi, repo: Repo, artifact: BuildArtifact, 
         try {
             val file = File.createTempFile("preview-", ".zip", directory).also { temp = it }
             val source = BuildSource.Artifact(repo, artifact)
-            github.download(source.downloadPath, source.accept, file, GalleryLimit) { _, _ -> }
+            github.download(source.downloadPath, source.accept, file, limit) { _, _ -> }
             archive = withContext(Dispatchers.IO) { ImageArchive(file, imageNames(file)) }
             awaitCancellation()
         } catch (e: CancellationException) { throw e }
@@ -52,14 +59,14 @@ private fun WithArchive(github: GitHubApi, repo: Repo, artifact: BuildArtifact, 
     }
 }
 
-private fun decode(file: File, name: String): ImageBitmap {
+private fun decode(file: File, name: String, maxEdge: Int = 2048): ImageBitmap {
     val bytes = imageBytes(file, name)
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     require(options.outWidth in 1..32000 && options.outHeight in 1..32000)
     require(options.outMimeType in setOf("image/png", "image/jpeg", "image/webp"))
     options.inJustDecodeBounds = false
-    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > 2048) {
+    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > maxEdge) {
         options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
     }
     return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)).asImageBitmap()
@@ -106,8 +113,8 @@ private fun CompareSelector(github: GitHubApi, repo: Repo, current: BuildArtifac
 }
 
 @Composable
-internal fun ArtifactGallery(github: GitHubApi, repo: Repo, current: BuildArtifact, archive: ImageArchive) {
-    var index by remember { mutableIntStateOf(0) }
+internal fun ArtifactGallery(github: GitHubApi, repo: Repo, current: BuildArtifact, archive: ImageArchive, initialIndex: Int = 0) {
+    var index by remember { mutableIntStateOf(initialIndex) }
     var choosing by remember { mutableStateOf(false) }
     var previous by remember { mutableStateOf<BuildArtifact?>(null) }
     val name = archive.names[index]
@@ -134,35 +141,67 @@ internal fun ArtifactGallery(github: GitHubApi, repo: Repo, current: BuildArtifa
     }
 }
 
+private val thumbnailSlots = Semaphore(2)
+
 @Composable
-internal fun ImagePreviews(github: GitHubApi, repo: Repo, artifacts: List<BuildArtifact>, enabled: Boolean) {
-    var active by remember { mutableStateOf<BuildArtifact?>(null) }
-    var expanded by remember { mutableStateOf(false) }
-    val available = artifacts.filter { !it.expired && it.sizeBytes > 0 }
-    if (available.isEmpty()) return
-    val likely = available.filter { Regex("screen|image|visual|snapshot|picture|render", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
-    val shown = if (expanded) available else likely.take(3)
-    Text("Image previews", style = MaterialTheme.typography.titleMedium)
-    shown.forEach { a ->
-        OutlinedButton(onClick = { active = a }, enabled = enabled && a.sizeBytes <= GalleryLimit, modifier = Modifier.fillMaxWidth()) {
-            val info = listOf(a.name, a.branch, a.headSha.take(7), megabytes(a.sizeBytes)).filter { it.isNotBlank() }
-            Text(info.joinToString(" · ") + if (a.sizeBytes > GalleryLimit) " (over 60 MB)" else "")
-        }
-    }
-    if (available.size > likely.take(3).size) TextButton(onClick = { expanded = !expanded }) {
-        Text(if (expanded) "Show fewer" else "Browse all ${available.size} archives")
-    }
-    active?.let { artifact ->
-        Dialog(onDismissRequest = { active = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState())) {
-                    Row {
-                        Text(artifact.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        TextButton(onClick = { active = null }) { Text("Close") }
+private fun Thumbnails(archive: ImageArchive, open: (Int) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(archive.names, key = { _, path -> path }) { index, path ->
+            val thumbnail by produceState<Result<ImageBitmap>?>(null, archive.file, path) {
+                value = withContext(Dispatchers.IO) {
+                    thumbnailSlots.withPermit {
+                        try { Result.success(decode(archive.file, path, 384)) } catch (e: Exception) { Result.failure(e) }
                     }
-                    WithArchive(github, repo, artifact) { ArtifactGallery(github, repo, artifact, it) }
+                }
+            }
+            Surface(onClick = { open(index) }, modifier = Modifier.width(112.dp), shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column {
+                    Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        val image = thumbnail?.getOrNull()
+                        when {
+                            image != null -> Image(image, null, Modifier.fillMaxSize())
+                            thumbnail == null -> CircularProgressIndicator(Modifier.size(20.dp))
+                            else -> Text("No preview", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Text(path.substringAfterLast('/'), Modifier.padding(6.dp), maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
     }
 }
+
+@Composable
+internal fun ImagePreviews(github: GitHubApi, repo: Repo, artifact: BuildArtifact, enabled: Boolean, automatic: Boolean) =
+    key(repo.id, artifact.id) {
+        var requested by remember { mutableStateOf(false) }
+        var active by remember { mutableStateOf<Int?>(null) }
+        val size = megabytes(artifact.sizeBytes)
+        val title = "${artifact.name} · $size"
+        when {
+            artifact.sizeBytes > GalleryLimit -> Text("$title · over 60 MB", style = MaterialTheme.typography.bodySmall)
+            !enabled -> Text("$title · offline", style = MaterialTheme.typography.bodySmall)
+            !automatic && !requested -> OutlinedButton(onClick = { requested = true }) { Text("Preview $title") }
+            else -> {
+                Text(title, style = MaterialTheme.typography.labelLarge)
+                WithArchive(github, repo, artifact, if (automatic) artifact.sizeBytes else GalleryLimit) { archive ->
+                    Thumbnails(archive) { active = it }
+                    active?.let { index ->
+                        Dialog(onDismissRequest = { active = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                            Surface(Modifier.fillMaxSize()) {
+                                Column(Modifier.safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState())) {
+                                    Row {
+                                        Text(artifact.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                        TextButton(onClick = { active = null }) { Text("Close") }
+                                    }
+                                    ArtifactGallery(github, repo, artifact, archive, index)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
