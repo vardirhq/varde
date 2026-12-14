@@ -116,7 +116,7 @@ internal fun NoteFields(
                 }) { Text(if (installed) "Use a different build" else "I tested this build") }
             }
             if (repo != null && (!installed || build?.sha.isNullOrBlank())) {
-                OutlinedTextField(sha, onSha, singleLine = true,
+                OutlinedTextField(sha, onSha, modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Tested commit SHA (optional)") })
             }
             val message = when {
@@ -129,7 +129,7 @@ internal fun NoteFields(
             Text(message, style = MaterialTheme.typography.bodySmall)
             Column(Modifier.selectableGroup()) {
                 listOf(NoteKind.Passed, NoteKind.Failed).forEach { option ->
-                    Row(Modifier.fillMaxWidth().selectable(kind == option, role = Role.RadioButton) { onKind(option) },
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(kind == option, role = Role.RadioButton) { onKind(option) },
                         verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(kind == option, onClick = null)
                         Text(option.label, Modifier.padding(start = 8.dp))
@@ -137,7 +137,7 @@ internal fun NoteFields(
                 }
             }
         }
-        OutlinedTextField(text, onText, minLines = 3,
+        OutlinedTextField(text, onText, modifier = Modifier.fillMaxWidth(), minLines = 3,
             label = { Text(if (validation) "Build, steps and observations" else "Note") })
     }
 }
