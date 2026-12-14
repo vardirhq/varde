@@ -35,7 +35,9 @@ A product's tasks are missions: an objective, target repository, acceptance crit
 
 ## Installing builds
 
-A repository's **Install a build** page lists APKs attached to its latest release and app builds uploaded by its workflow runs, newest first, for the default branch and for other branches and pull requests (a pull request page links straight to its own builds). Varde downloads the artifact, unzips it, shows which app and version is inside, and hands it to Android's installer, which asks for confirmation. Android must first allow Varde to install apps. Artifacts that don't look like app builds are hidden until you choose **Show all artifacts**; one that turns out to hold an APK is remembered for that repository.
+**Builds and images** groups APKs and labeled image thumbnails by GitHub Actions run. Multiple APKs from the same run share the gallery. Tap a thumbnail to open that image or compare it with an earlier run. Artifacts without a run ID stay separate. PR builds are filtered by head commit. Latest release APKs are listed separately.
+
+GitHub supplies ZIP archives. Varde automatically previews up to three likely image archives totaling at most 6 MB per screen load. Larger archives up to 60 MB load on request. Use **More archive options** for unusual names or mixed ZIPs. Varde remembers names that contain APKs. Installation still requires Android permission and confirmation.
 
 ## Releases
 

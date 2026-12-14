@@ -144,7 +144,7 @@ class Screenshots {
         override suspend fun submitWrite(repo: Repo, action: WriteAction) = error("read only")
         override suspend fun rerunFailedJobs(repo: Repo, runId: Long) = error("read only")
         override suspend fun rawFile(repo: Repo, path: String, maxBytes: Long): ByteArray = error("read only")
-        override suspend fun download(path: String, accept: String, dest: File, maxBytes: Long, onProgress: (Long, Long) -> Unit) = error("read only")
+        override suspend fun download(path: String, accept: String, dest: File, maxBytes: Long, onProgress: (Long, Long) -> Unit) = sampleImages(dest)
         override suspend fun deleteRun(repo: Repo, runId: Long) = error("read only")
         override suspend fun disableWorkflow(repo: Repo, workflowId: Long) = error("read only")
         override suspend fun createIssue(repo: Repo, title: String, body: String): String = error("read only")
@@ -224,16 +224,20 @@ class Screenshots {
     @Test fun ci() = inboxScreen(false, "01-ci", 2)
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi") @Test fun inboxFull() = inboxScreen(false, "03-inbox-full")
 
+    private fun sampleImages(file: File) {
+        ZipOutputStream(file.outputStream()).use { out ->
+            for (night in listOf(false, true)) {
+                out.putNextEntry(ZipEntry(if (night) "night.png" else "day.png"))
+                Bitmap.createBitmap(landscapePixels(7L, night), 240, 90, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.closeEntry()
+            }
+        }
+    }
+
     @Test fun gallery() {
         val file = File.createTempFile("gallery", ".zip", context.cacheDir)
         try {
-            ZipOutputStream(file.outputStream()).use { out ->
-                for (night in listOf(false, true)) {
-                    out.putNextEntry(ZipEntry(if (night) "night.png" else "day.png"))
-                    Bitmap.createBitmap(landscapePixels(7L, night), 240, 90, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out)
-                    out.closeEntry()
-                }
-            }
+            sampleImages(file)
             val archive = ImageArchive(file, imageNames(file))
             val current = parseArtifacts(respond("actions/artifacts")).single()
             shot("11-gallery") { Column { ArtifactGallery(github, varde, current, archive) } }
@@ -250,7 +254,11 @@ class Screenshots {
 
     @Test fun previews() {
         shot("01-previews") {
-            no.vardir.varde.builds.BuildsPage(github, varde, respond("actions/artifacts"), false, "abc1234def")
+            val data = JSONObject(respond("actions/artifacts"))
+            val items = data.getJSONArray("artifacts")
+            val run = items.getJSONObject(0).getJSONObject("workflow_run").put("head_branch", "main")
+            items.put(JSONObject().put("id", 3).put("name", "varde-debug").put("size_in_bytes", 24000000).put("workflow_run", run))
+            no.vardir.varde.builds.BuildsPage(github, varde, data.toString(), false, "abc1234def")
         }
     }
 
