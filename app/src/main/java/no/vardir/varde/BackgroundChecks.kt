@@ -210,7 +210,9 @@ internal class InboxCheckWorker(context: Context, params: WorkerParameters) : Co
             } else emptyList()
             val active = settings.watches(user)
             val finished = watched.filter { active[it.id] == it.repo.id }
-            VardeNotifications.post(context, decision.post + finished.map { it.completionAlert() })
+            VardeNotifications.post(context, decision.post)
+            // A watch should open its run even if unrelated alerts were grouped into a summary.
+            finished.forEach { VardeNotifications.post(context, listOf(it.completionAlert())) }
             finished.forEach { settings.watch(user, it.id, it.repo.id, false) }
             settings.recordCheck(when {
                 !VardeNotifications.canPost(context) -> "Checked, but Android is blocking Varde's notifications."

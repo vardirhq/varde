@@ -24,12 +24,12 @@ import no.vardir.varde.github.Repo
 import no.vardir.varde.github.repoApi
 import no.vardir.varde.ui.Notice
 
-private data class Archive(val file: File, val names: List<String>)
+internal data class ImageArchive(val file: File, val names: List<String>)
 
 @Composable
-private fun WithArchive(github: GitHubApi, repo: Repo, artifact: BuildArtifact, content: @Composable (Archive) -> Unit) = key(repo.id, artifact.id) {
+private fun WithArchive(github: GitHubApi, repo: Repo, artifact: BuildArtifact, content: @Composable (ImageArchive) -> Unit) = key(repo.id, artifact.id) {
     val directory = LocalContext.current.cacheDir
-    var archive by remember { mutableStateOf<Archive?>(null) }
+    var archive by remember { mutableStateOf<ImageArchive?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         var temp: File? = null
@@ -37,7 +37,7 @@ private fun WithArchive(github: GitHubApi, repo: Repo, artifact: BuildArtifact, 
             val file = File.createTempFile("preview-", ".zip", directory).also { temp = it }
             val source = BuildSource.Artifact(repo, artifact)
             github.download(source.downloadPath, source.accept, file, GalleryLimit) { _, _ -> }
-            archive = withContext(Dispatchers.IO) { Archive(file, imageNames(file)) }
+            archive = withContext(Dispatchers.IO) { ImageArchive(file, imageNames(file)) }
             awaitCancellation()
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true }
@@ -66,11 +66,13 @@ private fun decode(file: File, name: String): ImageBitmap {
 }
 
 @Composable
-private fun Frame(archive: Archive, name: String, label: String, modifier: Modifier) = key(archive.file, name) {
+private fun Frame(archive: ImageArchive, name: String, label: String, modifier: Modifier) = key(archive.file, name) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium)
         val bitmap by produceState<Result<ImageBitmap>?>(null) {
-            value = withContext(Dispatchers.IO) { runCatching { decode(archive.file, name) } }
+            value = withContext(Dispatchers.IO) {
+                try { Result.success(decode(archive.file, name)) } catch (e: Exception) { Result.failure(e) }
+            }
         }
         val image = bitmap?.getOrNull()
         when {
@@ -103,7 +105,7 @@ private fun CompareSelector(github: GitHubApi, repo: Repo, current: BuildArtifac
 }
 
 @Composable
-private fun Gallery(github: GitHubApi, repo: Repo, current: BuildArtifact, archive: Archive) {
+internal fun ArtifactGallery(github: GitHubApi, repo: Repo, current: BuildArtifact, archive: ImageArchive) {
     var index by remember { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
     var previous by remember { mutableStateOf<BuildArtifact?>(null) }
@@ -142,7 +144,8 @@ internal fun ImagePreviews(github: GitHubApi, repo: Repo, artifacts: List<BuildA
     Text("Image previews", style = MaterialTheme.typography.titleMedium)
     shown.forEach { a ->
         OutlinedButton(onClick = { active = a }, enabled = enabled && a.sizeBytes <= GalleryLimit, modifier = Modifier.fillMaxWidth()) {
-            Text("${a.name} · ${a.headSha.take(7)} · ${megabytes(a.sizeBytes)}" + if (a.sizeBytes > GalleryLimit) " (over 60 MB)" else "")
+            val info = listOf(a.name, a.branch, a.headSha.take(7), megabytes(a.sizeBytes)).filter { it.isNotBlank() }
+            Text(info.joinToString(" · ") + if (a.sizeBytes > GalleryLimit) " (over 60 MB)" else "")
         }
     }
     if (available.size > likely.take(3).size) TextButton(onClick = { expanded = !expanded }) {
@@ -156,7 +159,7 @@ internal fun ImagePreviews(github: GitHubApi, repo: Repo, artifacts: List<BuildA
                         Text(artifact.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { active = null }) { Text("Close") }
                     }
-                    WithArchive(github, repo, artifact) { Gallery(github, repo, artifact, it) }
+                    WithArchive(github, repo, artifact) { ArtifactGallery(github, repo, artifact, it) }
                 }
             }
         }

@@ -5,6 +5,14 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import no.vardir.varde.builds.ArtifactGallery
+import no.vardir.varde.builds.ImageArchive
+import no.vardir.varde.builds.imageNames
+import no.vardir.varde.builds.parseArtifacts
+import no.vardir.varde.ui.landscapePixels
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -214,6 +222,22 @@ class Screenshots {
     @Test fun openPulls() = inboxScreen(false, "01-open-pulls", 1)
     @Test fun ci() = inboxScreen(false, "01-ci", 2)
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi") @Test fun inboxFull() = inboxScreen(false, "03-inbox-full")
+
+    @Test fun gallery() {
+        val file = File.createTempFile("gallery", ".zip", context.cacheDir)
+        try {
+            ZipOutputStream(file.outputStream()).use { out ->
+                for (night in listOf(false, true)) {
+                    out.putNextEntry(ZipEntry(if (night) "night.png" else "day.png"))
+                    Bitmap.createBitmap(landscapePixels(7L, night), 240, 90, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out)
+                    out.closeEntry()
+                }
+            }
+            val archive = ImageArchive(file, imageNames(file))
+            val current = parseArtifacts(respond("actions/artifacts")).single()
+            shot("11-gallery") { Column { ArtifactGallery(github, varde, current, archive) } }
+        } finally { file.delete() }
+    }
 
     @Test fun previews() {
         shot("01-previews") {

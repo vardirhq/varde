@@ -51,7 +51,7 @@ internal fun PullRequestPage(
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         checksLoading = false
     }
-    val verdict = pullVerdict(pr, checks)
+    val verdict = pullVerdict(pr, if (cached) null else checks)
     val now = remember(pr) { java.time.Instant.now() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // What it is

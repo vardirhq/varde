@@ -11,6 +11,7 @@ import no.vardir.varde.repository.WorkspacePage
 import no.vardir.varde.repository.parseCheckRuns
 import no.vardir.varde.repository.parsePullRequest
 import no.vardir.varde.repository.source
+import no.vardir.varde.repository.pullVerdict
 import no.vardir.varde.ui.StatusLabel
 import no.vardir.varde.ui.StatusTone
 
@@ -28,8 +29,7 @@ internal data class PullReview(val pr: PullRequest?, val checks: CheckSummary?) 
         if (checks != null && !checks.cached) {
             if (checks.failed > 0) add(PullFilter.Failed)
             if (checks.pending > 0) add(PullFilter.Pending)
-            if (size == 1 && pr.mergeable == true && pr.mergeableState == "clean" && !checks.truncated &&
-                checks.total > 0 && checks.passed == checks.total) add(PullFilter.Ready)
+            if (checks.total > 0 && pullVerdict(pr, checks).readyToMerge) add(PullFilter.Ready)
         }
         if (size == 1) add(PullFilter.Other)
     }

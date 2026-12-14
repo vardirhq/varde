@@ -92,11 +92,11 @@ internal fun BuildsPage(github: GitHubApi, repo: Repo, artifactsBody: String, ca
             rest.map(::row).forEach { (title, detail, a) -> NavRow(title, detail, onClick = if (cached) null else ({ installing = BuildSource.Artifact(repo,
                     a) })) }
         }
-        if (candidates.isEmpty() && releaseApks.isEmpty()) Notice("No builds found",
+        if (candidates.isEmpty() && releaseApks.isEmpty()) Notice("No APK builds found",
             if (headSha != null) "No workflow run for this commit uploaded an artifact that looks like an app build yet. Checks may still be running."
             else "No release has an APK, and no recent workflow run uploaded an artifact that looks like an app build. " +
                 "Workflows can upload one with actions/upload-artifact; GitHub keeps artifacts for 90 days by default.")
-        TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show likely app builds only" else "Show all artifacts") }
+        TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show likely app builds only" else "Look for APKs in other archives") }
         Text("Artifacts download as a zip. Varde unzips it, checks there's an APK inside and what app it is, and then asks Android to install it.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -125,11 +125,17 @@ internal fun RunBuilds(github: GitHubApi, repo: Repo, runId: Long) {
     val sorted = artifacts.sortedBy { !looksLikeBuild(it, known.names(repo)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ImagePreviews(github, repo, sorted, true)
+        var all by remember { mutableStateOf(false) }
+        val apps = sorted.filter { looksLikeBuild(it, known.names(repo)) }
+        if (apps.size < sorted.size) TextButton(onClick = { all = !all }) {
+            Text(if (all) "Show likely app builds only" else "Look for APKs in other archives")
+        }
+        if (!all && apps.isEmpty()) return@Column
         SectionHeader("Builds from this run")
         if (!ApkInstaller.allowed(context)) TextButton(onClick = { runCatching { context.startActivity(ApkInstaller.permissionIntent(context)) } }) {
             Text("Allow Varde to install apps first")
         }
-        sorted.forEach { a ->
+        (if (all) sorted else apps).forEach { a ->
             val likely = looksLikeBuild(a, known.names(repo))
             if (likely) Button(onClick = { installing = a }, modifier = Modifier.fillMaxWidth()) { Text("Install ${a.name} · ${megabytes(a.sizeBytes)}") }
             else OutlinedButton(onClick = { installing = a }, modifier = Modifier.fillMaxWidth()) { Text("Try ${a.name} · ${megabytes(a.sizeBytes)}") }

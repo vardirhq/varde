@@ -20,7 +20,7 @@ class ReviewCiTest {
 
     @Test fun readinessRequiresPositiveEvidence() {
         assertTrue(PullFilter.Ready in PullReview(pr, passed).filters)
-        for (checks in listOf(null, passed.copy(cached = true), passed.copy(truncated = true), passed.copy(passed = 1), passed.copy(total = 0))) {
+        for (checks in listOf(null, passed.copy(cached = true), passed.copy(truncated = true), passed.copy(passed = 1), passed.copy(total = 0, passed = 0))) {
             assertFalse(PullFilter.Ready in PullReview(pr, checks).filters)
         }
         for (other in listOf(pr.copy(mergeable = null), pr.copy(mergeableState = "blocked"), pr.copy(draft = true))) {

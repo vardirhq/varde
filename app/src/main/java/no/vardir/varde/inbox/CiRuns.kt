@@ -23,7 +23,12 @@ internal data class CiRun(
 ) {
     fun duration(now: Instant): String? = runCatching {
         val seconds = Duration.between(Instant.parse(started), if (completed) Instant.parse(updated) else now).seconds
-        if (seconds < 0) null else if (seconds < 60) "${seconds}s" else "${seconds / 60}m ${seconds % 60}s"
+        when {
+            seconds < 0 -> null
+            seconds < 60 -> "${seconds}s"
+            seconds < 3600 -> "${seconds / 60}m ${seconds % 60}s"
+            else -> "${seconds / 3600}h ${seconds / 60 % 60}m"
+        }
     }.getOrNull()
 }
 
