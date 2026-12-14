@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import no.vardir.varde.github.GitHubApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +62,7 @@ internal fun InboxScreen(
     delegations: DelegationTracker, dismissed: DismissedItems, onDelegationsChanged: () -> Unit, onOpenItem: (AttentionItem) -> Unit, onOpenPull: (Long,
             Int) -> Unit,
     onOpenProduct: (Product) -> Unit, onOpenWork: (String, String) -> Unit, onShowProducts: () -> Unit,
+    github: GitHubApi, initiallyShowPulls: Boolean = false,
 ) {
     val delegated = inboxDelegations(delegations)
     // A tracked pull request is shown once, under Delegated, with its delegation status.
@@ -89,18 +92,32 @@ internal fun InboxScreen(
     }
     val now = remember(inbox.feedItems, inbox.assigned) { java.time.Instant.now() }
     val focused = portfolio.products.filter { it.focused }.sortedBy { it.name.lowercase() }
+    var showPulls by rememberSaveable(user) { mutableStateOf(initiallyShowPulls) }
+    var reload by remember { mutableIntStateOf(0) }
+    val repos = repositories.included
+    val overview = if (showPulls) rememberOpenPulls(github, repos, reload) else null
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Hero(user, count, loading = inbox.feedLoading || (sync.busy && !inbox.assignedLoaded)) }
         item { SyncStatus(sync, Modifier.padding(horizontal = ScreenGutter)) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = ScreenGutter), verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader("Needs attention", Modifier.weight(1f))
-                IconButton(onClick = { explainOrder = !explainOrder }) {
+                TabRow(selectedTabIndex = if (showPulls) 1 else 0, modifier = Modifier.weight(1f)) {
+                    Tab(selected = !showPulls, onClick = { showPulls = false }, text = { Text("Needs attention") })
+                    Tab(selected = showPulls, onClick = { showPulls = true }, text = { Text("Open PRs") })
+                }
+                if (!showPulls) IconButton(onClick = { explainOrder = !explainOrder }) {
                     Icon(Icons.Outlined.Info, contentDescription = if (explainOrder) "Hide how the inbox is ordered" else "How the inbox is ordered",
                         tint = if (explainOrder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = sync::refresh, enabled = !sync.busy) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
+                IconButton(onClick = { if (showPulls) reload++ else sync.refresh() },
+                    enabled = if (showPulls) overview != null else !sync.busy) {
+                    Icon(Icons.Default.Refresh, contentDescription = if (showPulls) "Refresh open pull requests" else "Refresh")
+                }
             }
+        }
+        if (showPulls) {
+            openPullSection(overview, repos, now, onOpenPull)
+            return@LazyColumn
         }
         if (explainOrder) item { Notice("How the inbox is ordered", InboxOrderExplanation, modifier = Modifier.padding(horizontal = ScreenGutter)) }
         if (inbox.feedLoading) item { Notice("Checking repositories…", "Looking for review requests, failing checks and workflows.",
