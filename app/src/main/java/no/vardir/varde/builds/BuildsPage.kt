@@ -64,7 +64,8 @@ internal fun BuildsPage(github: GitHubApi, repo: Repo, artifactsBody: String, ca
     var allowed by remember { mutableStateOf(ApkInstaller.allowed(context)) }
     LifecycleResumed { allowed = ApkInstaller.allowed(context) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!allowed) VardeCard {
+        ImagePreviews(github, repo, artifacts.filter { headSha == null || it.headSha == headSha }, !cached)
+        if (!allowed && (candidates.isNotEmpty() || releaseApks.isNotEmpty())) VardeCard {
             Text("Allow Varde to install apps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text("Android asks once per app. Varde only installs when you tap Install, and Android confirms every install.",
                 style = MaterialTheme.typography.bodySmall)
@@ -123,6 +124,7 @@ internal fun RunBuilds(github: GitHubApi, repo: Repo, runId: Long) {
     // A run's own list is short, so everything is shown; likely app builds first.
     val sorted = artifacts.sortedBy { !looksLikeBuild(it, known.names(repo)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ImagePreviews(github, repo, sorted, true)
         SectionHeader("Builds from this run")
         if (!ApkInstaller.allowed(context)) TextButton(onClick = { runCatching { context.startActivity(ApkInstaller.permissionIntent(context)) } }) {
             Text("Allow Varde to install apps first")
