@@ -43,9 +43,6 @@ internal fun LazyListScope.linkItems(
         Text(repo.description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(bottom = 8.dp))
     }
-    if (page == WorkspacePage.Overview) pagesSite?.let { site ->
-        item(key = "pages-site") { PagesSiteCard(site, repo.defaultBranch.ifBlank { "the default branch" }, onOpenUrl) }
-    }
     if (page == WorkspacePage.Runs && !response.cached) item {
         OutlinedButton(onClick = onRunWorkflow, modifier = Modifier.fillMaxWidth()) { Text("Run a workflow…") }
     }
@@ -73,6 +70,10 @@ internal fun LazyListScope.linkItems(
                 { if (external) onOpenUrl(link.route) else onNavigate(link.route) }
             })
         }
+    }
+    // The site card loads after the rest; below the rows, it can't push them down while you're about to tap one.
+    if (page == WorkspacePage.Overview) pagesSite?.let { site ->
+        item(key = "pages-site") { PagesSiteCard(site, repo.defaultBranch.ifBlank { "the default branch" }, onOpenUrl) }
     }
     if (page == WorkspacePage.Overview) readme?.let { r -> item(key = "readme") { ReadmePreviewCard(r) { onNavigate(WorkspacePage.Readme.route) } } }
     // Run page: jobs first, then what you can do about them.

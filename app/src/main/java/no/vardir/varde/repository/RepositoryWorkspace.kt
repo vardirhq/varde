@@ -94,7 +94,7 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
         val site = findPagesSite(github, repo, runCatching { JSONObject(body).optBoolean("has_pages") }.getOrDefault(false))
         pagesSite = site
         // Show the site at once; what's live and how fresh it is follows.
-        if (site != null) findPagesDeploy(github, repo)?.let { pagesSite = site.copy(deploy = it) }
+        if (site != null && site.deploy == null) findPagesDeploy(github, repo)?.let { pagesSite = site.copy(deploy = it) }
     }
     LaunchedEffect(repo.id, route, generation) {
         diffComments = emptyMap()

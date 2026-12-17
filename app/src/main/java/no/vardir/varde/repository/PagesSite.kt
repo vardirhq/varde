@@ -83,6 +83,15 @@ internal fun defaultPagesUrl(owner: String, name: String): String {
 internal fun parsePagesUrl(body: String): String? = runCatching { jsonText(JSONObject(body), "html_url") }.getOrNull()
     ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
+/** The build `status` from GET /pages: "built", "building", "errored", or null when there is none (or no answer). */
+internal fun parsePagesStatus(body: String): String? = runCatching { jsonText(JSONObject(body), "status") }.getOrNull()?.ifBlank { null }
+
+/**
+ * Whether a site turned on in the settings (`has_pages`) is really there: GitHub built it, or a deploy to `github-pages`
+ * is live. Pages can be turned on without anything ever being published, and then the address is a 404.
+ */
+internal fun pagesPublished(status: String?, deploy: PagesDeploy?): Boolean = status == "built" || deploy != null
+
 /** Text of a file from the contents API, or null when it can't be read. */
 internal fun contentText(body: String, decode: (String) -> ByteArray = { Base64.decode(it, Base64.DEFAULT) }): String? = runCatching {
     String(decode(jsonText(JSONObject(body), "content").replace("\n", "")), Charsets.UTF_8)
@@ -98,16 +107,26 @@ private suspend fun workflowDeploysPages(github: GitHubApi, repo: Repo, path: St
 private suspend fun siteUrl(github: GitHubApi, repo: Repo): String =
     quietly { parsePagesUrl(github.load(repoApi(repo) + "/pages").body) } ?: defaultPagesUrl(repo.owner, repo.name)
 
+/** The site address and build status from GET /pages; the default address and no status when it can't be read. */
+private suspend fun pagesSettings(github: GitHubApi, repo: Repo): Pair<String, String?> {
+    val body = quietly { github.load(repoApi(repo) + "/pages").body }
+    return (body?.let(::parsePagesUrl) ?: defaultPagesUrl(repo.owner, repo.name)) to body?.let(::parsePagesStatus)
+}
+
 /**
- * Finds the repository's Pages site from its workflows and GitHub's Pages settings. Returns null when neither shows one.
- * [hasPages] is `has_pages` from the repository itself.
+ * Finds the repository's Pages site from its workflows and GitHub's Pages settings. Returns null when neither shows one,
+ * and when Pages is only turned on, with no deploying workflow and nothing ever published. [hasPages] is `has_pages`
+ * from the repository itself. The live deploy is included when it had to be looked up to decide.
  */
 internal suspend fun findPagesSite(github: GitHubApi, repo: Repo, hasPages: Boolean): PagesSite? {
     val workflows = quietly { parseWorkflows(github.load(repoApi(repo) + "/actions/workflows?per_page=100").body) }.orEmpty()
     val deployer = workflows.filter { it.path.endsWith(".yml") || it.path.endsWith(".yaml") }.take(15)
         .firstOrNull { workflowDeploysPages(github, repo, it.path) }
     if (!hasPages && deployer == null) return null
-    return PagesSite(siteUrl(github, repo), deployer?.name, hasPages)
+    val (url, status) = pagesSettings(github, repo)
+    if (deployer != null) return PagesSite(url, deployer.name, hasPages)
+    val deploy = if (status == "built") null else findPagesDeploy(github, repo)
+    return if (pagesPublished(status, deploy)) PagesSite(url, null, true, deploy) else null
 }
 
 /** The live deploy of the site, or null when GitHub shows none (or the token can't read deployments). */

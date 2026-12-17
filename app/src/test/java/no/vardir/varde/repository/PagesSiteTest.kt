@@ -31,6 +31,16 @@ class PagesSiteTest {
         assertEquals("docs.example.com/guide", PagesSite("https://docs.example.com/guide/", null, true).label)
     }
 
+    @Test fun aSiteThatWasNeverPublishedIsNotShown() {
+        assertEquals("built", parsePagesStatus("""{"html_url":"https://acme.github.io/docs/","status":"built"}"""))
+        assertNull(parsePagesStatus("""{"html_url":"https://acme.github.io/docs/","status":null}"""))
+        assertNull(parsePagesStatus("not json"))
+        assertTrue(pagesPublished("built", null))
+        assertTrue(pagesPublished(null, PagesDeploy("abc", "2026-12-08T10:00:00Z", "", 0)))
+        assertFalse(pagesPublished(null, null))
+        assertFalse(pagesPublished("errored", null))
+    }
+
     @Test fun decodesWorkflowFilesFromTheContentsApi() {
         val encoded = java.util.Base64.getMimeEncoder().encodeToString("uses: actions/deploy-pages@v4".toByteArray())
         val text = contentText("""{"content":"${encoded.replace("\r\n", "\\n")}"}""") { java.util.Base64.getMimeDecoder().decode(it) }
