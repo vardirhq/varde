@@ -92,6 +92,7 @@ class WorkspaceFeaturesTest {
         val w = parseWorkflows("""{"workflows":[{"id":1,"name":"CI","path":".github/workflows/ci.yml","state":"active"},{"id":2,"name":"Old","state":"disabled_manually"}]}""")
         assertEquals(listOf(Workflow(1, "CI", ".github/workflows/ci.yml")), w)
         assertTrue(dispatchFailure(HttpFailure(422, "x")).contains("workflow_dispatch"))
+        assertTrue(dispatchFailure(HttpFailure(404, "Starting the workflow failed (HTTP 404): Not Found")).contains("Private repositories"))
     }
 
     @Test fun binaryFilesAreNotShownAsText() {

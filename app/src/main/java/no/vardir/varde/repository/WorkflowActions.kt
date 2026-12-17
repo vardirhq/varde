@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import no.vardir.varde.delegation.label
+import no.vardir.varde.github.ACTIONS_SCOPE_HINT
 import no.vardir.varde.github.GitHubApi
 import no.vardir.varde.github.HttpFailure
 import no.vardir.varde.github.Repo
@@ -32,10 +33,14 @@ internal fun parseWorkflows(body: String): List<Workflow> {
         .map { Workflow(it.optLong("id"), jsonText(it, "name", "Workflow"), jsonText(it, "path")) }
 }
 
-/** Why a manual run was refused, in words. A 422 almost always means the workflow has no `workflow_dispatch` trigger. */
+/**
+ * Why a manual run was refused, in words. A 422 almost always means the workflow has no `workflow_dispatch` trigger
+ * (or a required input); a 404, a sign-in without full repository access.
+ */
 internal fun dispatchFailure(e: Exception): String = when {
     e is HttpFailure && e.code == 422 -> "GitHub can't start this workflow by hand. Its file needs a workflow_dispatch trigger, " +
         "and any required inputs need defaults. (${e.message})"
+    e is HttpFailure && e.code == 404 -> "GitHub refused to start the workflow (HTTP 404). $ACTIONS_SCOPE_HINT"
     else -> e.message ?: "GitHub refused to start the workflow."
 }
 
