@@ -52,7 +52,7 @@ internal fun SignInContent(code: String?, busy: Boolean, error: String?, onSignI
                     AccessOption("Private repositories", "Grants broad repo access, including writes and starting workflows.",
                         privateAccess, enabled = !busy) { privateAccess = it }
                     if (!privateAccess) AccessOption("Write to public repositories", "Comment, review and merge on public repositories. " +
-                        "Starting or rerunning workflows needs “Private repositories”: GitHub has no narrower access for it.",
+                        "Starting or rerunning workflows needs “Private repositories”.",
                         publicWrite, enabled = !busy) { publicWrite = it }
                 }
                 Text("Without these, Varde can read public repositories and your organizations only.",
