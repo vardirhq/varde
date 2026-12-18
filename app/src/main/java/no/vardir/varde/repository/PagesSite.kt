@@ -2,9 +2,10 @@ package no.vardir.varde.repository
 
 import android.util.Base64
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -19,7 +20,7 @@ import no.vardir.varde.github.jsonText
 import no.vardir.varde.github.pathPart
 import no.vardir.varde.github.repoApi
 import no.vardir.varde.inbox.relativeAge
-import no.vardir.varde.ui.VardeCard
+import no.vardir.varde.ui.VardeTheme
 
 /**
  * A repository's GitHub Pages site. [workflow] names the workflow that deploys it, when one was found; [enabled] is
@@ -83,6 +84,15 @@ internal fun defaultPagesUrl(owner: String, name: String): String {
 internal fun parsePagesUrl(body: String): String? = runCatching { jsonText(JSONObject(body), "html_url") }.getOrNull()
     ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
+/** The build `status` from GET /pages: "built", "building", "errored", or null when there is none (or no answer). */
+internal fun parsePagesStatus(body: String): String? = runCatching { jsonText(JSONObject(body), "status") }.getOrNull()?.ifBlank { null }
+
+/**
+ * Whether a site turned on in the settings (`has_pages`) is really there: GitHub built it, or a deploy to `github-pages`
+ * is live. Pages can be turned on without anything ever being published, and then the address is a 404.
+ */
+internal fun pagesPublished(status: String?, deploy: PagesDeploy?): Boolean = status == "built" || deploy != null
+
 /** Text of a file from the contents API, or null when it can't be read. */
 internal fun contentText(body: String, decode: (String) -> ByteArray = { Base64.decode(it, Base64.DEFAULT) }): String? = runCatching {
     String(decode(jsonText(JSONObject(body), "content").replace("\n", "")), Charsets.UTF_8)
@@ -98,16 +108,26 @@ private suspend fun workflowDeploysPages(github: GitHubApi, repo: Repo, path: St
 private suspend fun siteUrl(github: GitHubApi, repo: Repo): String =
     quietly { parsePagesUrl(github.load(repoApi(repo) + "/pages").body) } ?: defaultPagesUrl(repo.owner, repo.name)
 
+/** The site address and build status from GET /pages; the default address and no status when it can't be read. */
+private suspend fun pagesSettings(github: GitHubApi, repo: Repo): Pair<String, String?> {
+    val body = quietly { github.load(repoApi(repo) + "/pages").body }
+    return (body?.let(::parsePagesUrl) ?: defaultPagesUrl(repo.owner, repo.name)) to body?.let(::parsePagesStatus)
+}
+
 /**
- * Finds the repository's Pages site from its workflows and GitHub's Pages settings. Returns null when neither shows one.
- * [hasPages] is `has_pages` from the repository itself.
+ * Finds the repository's Pages site from its workflows and GitHub's Pages settings. Returns null when neither shows one,
+ * and when Pages is only turned on, with no deploying workflow and nothing ever published. [hasPages] is `has_pages`
+ * from the repository itself. The live deploy is included when it had to be looked up to decide.
  */
 internal suspend fun findPagesSite(github: GitHubApi, repo: Repo, hasPages: Boolean): PagesSite? {
     val workflows = quietly { parseWorkflows(github.load(repoApi(repo) + "/actions/workflows?per_page=100").body) }.orEmpty()
     val deployer = workflows.filter { it.path.endsWith(".yml") || it.path.endsWith(".yaml") }.take(15)
         .firstOrNull { workflowDeploysPages(github, repo, it.path) }
     if (!hasPages && deployer == null) return null
-    return PagesSite(siteUrl(github, repo), deployer?.name, hasPages)
+    val (url, status) = pagesSettings(github, repo)
+    if (deployer != null) return PagesSite(url, deployer.name, hasPages)
+    val deploy = if (status == "built") null else findPagesDeploy(github, repo)
+    return if (pagesPublished(status, deploy)) PagesSite(url, null, true, deploy) else null
 }
 
 /** The live deploy of the site, or null when GitHub shows none (or the token can't read deployments). */
@@ -124,28 +144,55 @@ internal suspend fun findPagesDeploy(github: GitHubApi, repo: Repo): PagesDeploy
     return null
 }
 
-/** The site at the top of the repository overview, with a button that opens it in the browser. */
+/** What the site's details menu says: where the site comes from, then how fresh it is. */
+internal fun siteDetailLines(site: PagesSite, branch: String, now: Instant): List<String> {
+    val source = site.workflow?.let { "Published by “$it”" } ?: "GitHub Pages"
+    return listOf(if (site.enabled) source else "$source · Pages may not be turned on yet") +
+        (site.deploy?.let { deployLines(it, branch, now) } ?: emptyList())
+}
+
+/** How fresh the live site is, at a glance: [Stale] when the default branch has commits that aren't live yet. */
+internal enum class SiteFreshness { Fresh, Stale, Unknown }
+
+internal fun siteFreshness(site: PagesSite): SiteFreshness = when (site.deploy?.behind) {
+    null -> SiteFreshness.Unknown
+    0 -> SiteFreshness.Fresh
+    else -> SiteFreshness.Stale
+}
+
+/** The info button's label, which says what its color shows. */
+internal fun siteInfoLabel(freshness: SiteFreshness): String = when (freshness) {
+    SiteFreshness.Fresh -> "About the website: up to date"
+    SiteFreshness.Stale -> "About the website: newer commits aren't live yet"
+    SiteFreshness.Unknown -> "About the website"
+}
+
+/** Beside the repository's name: an info button that shows the site's details in a menu, and a button that visits it. */
 @Composable
-internal fun PagesSiteCard(site: PagesSite, branch: String, onOpen: (String) -> Unit) {
-    VardeCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun PagesSiteActions(site: PagesSite, branch: String, onOpen: (String) -> Unit) {
+    var details by remember { mutableStateOf(false) }
+    Box {
+        // Colored by freshness, so an outdated site shows before the menu is opened.
+        val freshness = siteFreshness(site)
+        val tint = when (freshness) {
+            SiteFreshness.Fresh -> VardeTheme.colors.success
+            SiteFreshness.Stale -> VardeTheme.colors.pending
+            SiteFreshness.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        IconButton(onClick = { details = true }) { Icon(Icons.Default.Info, contentDescription = siteInfoLabel(freshness), tint = tint) }
+        DropdownMenu(expanded = details, onDismissRequest = { details = false }) {
+            Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Website", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                Text(site.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val source = site.workflow?.let { "Published by “$it”" } ?: "GitHub Pages"
-                Text(if (site.enabled) source else "$source · Pages may not be turned on yet", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                site.deploy?.let { deploy ->
-                    // Only the commit title is cut short; the freshness lines always read in full.
-                    deployLines(deploy, branch, Instant.now()).forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = if (it.startsWith("“")) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-                    }
+                Text(site.label, style = MaterialTheme.typography.bodyMedium)
+                siteDetailLines(site, branch, Instant.now()).forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (it.startsWith("“")) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Button(onClick = { onOpen(site.url) }) { Text("Open site") }
+            DropdownMenuItem(text = { Text("Visit site") }, onClick = { details = false; onOpen(site.url) })
         }
     }
+    Button(onClick = { onOpen(site.url) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Visit") }
 }
 
 /** On a successful run of a workflow that deploys to Pages, a button to open the site it published. */

@@ -94,7 +94,7 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
         val site = findPagesSite(github, repo, runCatching { JSONObject(body).optBoolean("has_pages") }.getOrDefault(false))
         pagesSite = site
         // Show the site at once; what's live and how fresh it is follows.
-        if (site != null) findPagesDeploy(github, repo)?.let { pagesSite = site.copy(deploy = it) }
+        if (site != null && site.deploy == null) findPagesDeploy(github, repo)?.let { pagesSite = site.copy(deploy = it) }
     }
     LaunchedEffect(repo.id, route, generation) {
         diffComments = emptyMap()
@@ -176,7 +176,10 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
         DetailTopBar(if (page == WorkspacePage.Overview) repo.name else page.title, onBack,
             eyebrow = if (page == WorkspacePage.Overview) repo.owner else "${repo.owner} / ${repo.name}", actions = {
             IconButton(onClick = { generation++ }, enabled = !loading) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
-        })
+        }, titleActions = if (page != WorkspacePage.Overview) null else { {
+            // The site turns up after the rest of the overview; beside the title, it doesn't move anything.
+            pagesSite?.let { PagesSiteActions(it, repo.defaultBranch.ifBlank { "the default branch" }) { url -> runCatching { uri.openUri(url) } } }
+        } })
         if (loading && payload == null && error == null) CenteredLoader(page.loadingLabel)
         else LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -227,7 +230,7 @@ internal fun RepositoryWorkspace(github: GitHubApi, delegations: DelegationTrack
                         }
                     }
                     is WorkspacePage.Files -> fileItems(github, repo, page, response.body) { navigate(it) }
-                    else -> linkItems(page, response, repo, readme, pagesSite, diffComments, diffCommentWarning, rerunning,
+                    else -> linkItems(page, response, repo, readme, diffComments, diffCommentWarning, rerunning,
                         onNavigate = { navigate(it) }, onOpenUrl = { runCatching { uri.openUri(it) } },
                         onHandover = { showHandover = true }, onComment = { writeKind = WriteKind.COMMENT }, onRerun = { confirmRerun = true },
                         onRunWorkflow = { runWorkflow = true }, onCommentLine = if (response.cached) null else { path, line -> lineComment = LineComment(path,
