@@ -41,6 +41,17 @@ class PagesSiteTest {
         assertFalse(pagesPublished("errored", null))
     }
 
+    @Test fun siteDetailsSayWhereTheSiteComesFromAndHowFreshItIs() {
+        val now = java.time.Instant.parse("2026-12-08T13:00:00Z")
+        assertEquals(listOf("GitHub Pages"), siteDetailLines(PagesSite("https://a.github.io/b/", null, true), "main", now))
+        assertEquals(listOf("Published by “Docs” · Pages may not be turned on yet"),
+            siteDetailLines(PagesSite("https://a.github.io/b/", "Docs", false), "main", now))
+        val deploy = PagesDeploy("abc1234def", "2026-12-08T10:00:00Z", "Fix the menu", 0)
+        val lines = siteDetailLines(PagesSite("https://a.github.io/b/", null, true, deploy), "main", now)
+        assertEquals("GitHub Pages", lines.first())
+        assertTrue(lines.contains("Up to date with main"))
+    }
+
     @Test fun decodesWorkflowFilesFromTheContentsApi() {
         val encoded = java.util.Base64.getMimeEncoder().encodeToString("uses: actions/deploy-pages@v4".toByteArray())
         val text = contentText("""{"content":"${encoded.replace("\r\n", "\\n")}"}""") { java.util.Base64.getMimeDecoder().decode(it) }

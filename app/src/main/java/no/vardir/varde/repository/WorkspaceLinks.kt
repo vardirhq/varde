@@ -31,7 +31,7 @@ internal data class WorkspaceLink(val title: String, val subtitle: String, val r
 
 /** Every list-shaped page, plus the overview, issue and run pages that are built from rows and buttons. */
 internal fun LazyListScope.linkItems(
-    page: WorkspacePage, response: CachedResponse, repo: Repo, readme: Readme?, pagesSite: PagesSite?, diffComments: Map<String, List<String>>,
+    page: WorkspacePage, response: CachedResponse, repo: Repo, readme: Readme?, diffComments: Map<String, List<String>>,
     diffCommentWarning: String?, rerunning: Boolean, onNavigate: (String) -> Unit, onOpenUrl: (String) -> Unit,
     onHandover: () -> Unit, onComment: () -> Unit, onRerun: () -> Unit, onRunWorkflow: () -> Unit,
     onCommentLine: ((String, DiffLine) -> Unit)?, runBuilds: LazyListScope.(Long) -> Unit, runExtras: LazyListScope.(Long) -> Unit,
@@ -70,10 +70,6 @@ internal fun LazyListScope.linkItems(
                 { if (external) onOpenUrl(link.route) else onNavigate(link.route) }
             })
         }
-    }
-    // The site card loads after the rest; below the rows, it can't push them down while you're about to tap one.
-    if (page == WorkspacePage.Overview) pagesSite?.let { site ->
-        item(key = "pages-site") { PagesSiteCard(site, repo.defaultBranch.ifBlank { "the default branch" }, onOpenUrl) }
     }
     if (page == WorkspacePage.Overview) readme?.let { r -> item(key = "readme") { ReadmePreviewCard(r) { onNavigate(WorkspacePage.Readme.route) } } }
     // Run page: jobs first, then what you can do about them.

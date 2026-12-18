@@ -98,11 +98,14 @@ internal fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modi
     }
 }
 
-/** Top bar for screens below a tab: back, an optional eyebrow and title, and trailing actions. */
+/**
+ * Top bar for screens below a tab: back, an optional eyebrow and title, and trailing actions. [titleActions] sit beside
+ * the title in a row of fixed height, so actions that turn up late don't move the screen.
+ */
 @Composable
 internal fun DetailTopBar(
     title: String, onBack: () -> Unit, eyebrow: String? = null, subtitle: String? = null,
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {}, titleActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +116,13 @@ internal fun DetailTopBar(
         Column(Modifier.padding(horizontal = ScreenGutter - 4.dp)) {
             if (eyebrow != null) Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (titleActions == null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold)
+            else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                titleActions()
+            }
             if (subtitle != null) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }

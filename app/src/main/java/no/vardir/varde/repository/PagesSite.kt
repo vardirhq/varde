@@ -2,9 +2,10 @@ package no.vardir.varde.repository
 
 import android.util.Base64
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -19,7 +20,6 @@ import no.vardir.varde.github.jsonText
 import no.vardir.varde.github.pathPart
 import no.vardir.varde.github.repoApi
 import no.vardir.varde.inbox.relativeAge
-import no.vardir.varde.ui.VardeCard
 
 /**
  * A repository's GitHub Pages site. [workflow] names the workflow that deploys it, when one was found; [enabled] is
@@ -143,28 +143,32 @@ internal suspend fun findPagesDeploy(github: GitHubApi, repo: Repo): PagesDeploy
     return null
 }
 
-/** The site at the top of the repository overview, with a button that opens it in the browser. */
+/** What the site's details menu says: where the site comes from, then how fresh it is. */
+internal fun siteDetailLines(site: PagesSite, branch: String, now: Instant): List<String> {
+    val source = site.workflow?.let { "Published by “$it”" } ?: "GitHub Pages"
+    return listOf(if (site.enabled) source else "$source · Pages may not be turned on yet") +
+        (site.deploy?.let { deployLines(it, branch, now) } ?: emptyList())
+}
+
+/** Beside the repository's name: an info button that shows the site's details in a menu, and a button that visits it. */
 @Composable
-internal fun PagesSiteCard(site: PagesSite, branch: String, onOpen: (String) -> Unit) {
-    VardeCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun PagesSiteActions(site: PagesSite, branch: String, onOpen: (String) -> Unit) {
+    var details by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { details = true }) { Icon(Icons.Default.Info, contentDescription = "About the website") }
+        DropdownMenu(expanded = details, onDismissRequest = { details = false }) {
+            Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Website", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                Text(site.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val source = site.workflow?.let { "Published by “$it”" } ?: "GitHub Pages"
-                Text(if (site.enabled) source else "$source · Pages may not be turned on yet", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                site.deploy?.let { deploy ->
-                    // Only the commit title is cut short; the freshness lines always read in full.
-                    deployLines(deploy, branch, Instant.now()).forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = if (it.startsWith("“")) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-                    }
+                Text(site.label, style = MaterialTheme.typography.bodyMedium)
+                siteDetailLines(site, branch, Instant.now()).forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (it.startsWith("“")) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Button(onClick = { onOpen(site.url) }) { Text("Open site") }
+            DropdownMenuItem(text = { Text("Visit site") }, onClick = { details = false; onOpen(site.url) })
         }
     }
+    FilledTonalButton(onClick = { onOpen(site.url) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Visit") }
 }
 
 /** On a successful run of a workflow that deploys to Pages, a button to open the site it published. */
