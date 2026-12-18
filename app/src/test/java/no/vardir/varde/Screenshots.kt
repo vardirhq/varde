@@ -40,6 +40,7 @@ import no.vardir.varde.repository.ReposScreen
 import no.vardir.varde.repository.RepositoryState
 import no.vardir.varde.repository.RepositoryWorkspace
 import no.vardir.varde.settings.SettingsScreen
+import no.vardir.varde.settings.SignInContent
 import no.vardir.varde.ui.VardeTheme
 import org.json.JSONObject
 import org.junit.Rule
@@ -280,6 +281,8 @@ class Screenshots {
         val assistant = OnDeviceAssistant(context) { MlKitTextModel(context) }; val inbox = inbox(r)
         shot("06-product-top") { ProductScreen(p, r, inbox, d, assistant, github, insights, "varde", null, {}, {}, { _, _ -> }, {}) }
     }
+
+    @Test fun signIn() = shot("00-sign-in") { SignInContent(null, false, null, { _, _ -> }, {}) }
 
     @Test fun reposScreen() { val r = repositories(); shot("07-repos") { ReposScreen(sync, r) {} } }
 

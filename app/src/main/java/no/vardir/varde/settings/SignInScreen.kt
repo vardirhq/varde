@@ -26,7 +26,13 @@ import no.vardir.varde.ui.ScreenGutter
 import no.vardir.varde.ui.VardeCard
 
 @Composable
-internal fun SignInScreen(vm: AppViewModel) {
+internal fun SignInScreen(vm: AppViewModel) =
+    SignInContent(vm.code, vm.busy, vm.error, onSignIn = { privateAccess, publicWrite -> vm.signIn(privateAccess, publicWrite) },
+        onCancel = { vm.cancel() })
+
+/** The sign-in screen without the view model: the device code while signing in, else the access options. */
+@Composable
+internal fun SignInContent(code: String?, busy: Boolean, error: String?, onSignIn: (Boolean, Boolean) -> Unit, onCancel: () -> Unit) {
     val uri = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
     var privateAccess by rememberSaveable { mutableStateOf(false) }
@@ -39,19 +45,19 @@ internal fun SignInScreen(vm: AppViewModel) {
             Text("Varde", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Text("Plan, delegate, review and ship your products from your phone. GitHub stays the source of truth.",
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val code = vm.code
             if (code == null) {
                 VardeCard(contentPadding = PaddingValues(vertical = 8.dp)) {
                     Text("GitHub access", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    AccessOption("Private repositories", "Grants broad repo access, including writes.",
-                        privateAccess, enabled = !vm.busy) { privateAccess = it }
-                    if (!privateAccess) AccessOption("Write to public repositories", "Comment, review and merge on public repositories.",
-                        publicWrite, enabled = !vm.busy) { publicWrite = it }
+                    AccessOption("Private repositories", "Grants broad repo access, including writes and starting workflows.",
+                        privateAccess, enabled = !busy) { privateAccess = it }
+                    if (!privateAccess) AccessOption("Write to public repositories", "Comment, review and merge on public repositories. " +
+                        "Starting or rerunning workflows needs “Private repositories”.",
+                        publicWrite, enabled = !busy) { publicWrite = it }
                 }
                 Text("Without these, Varde can read public repositories and your organizations only.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { vm.signIn(privateAccess, publicWrite) }, enabled = !vm.busy,
+                Button(onClick = { onSignIn(privateAccess, publicWrite) }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Sign in with GitHub") }
             } else {
                 VardeCard {
@@ -65,11 +71,11 @@ internal fun SignInScreen(vm: AppViewModel) {
                     Text("Waiting for approval…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (vm.busy) {
+            if (busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                TextButton(onClick = { vm.cancel() }) { Text("Cancel") }
+                TextButton(onClick = { onCancel() }) { Text("Cancel") }
             }
-            vm.error?.let { Notice("Sign-in problem", it, NoticeKind.Error) }
+            error?.let { Notice("Sign-in problem", it, NoticeKind.Error) }
         }
     }
 }
