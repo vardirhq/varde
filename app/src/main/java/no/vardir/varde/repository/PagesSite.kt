@@ -192,7 +192,7 @@ internal fun PagesSiteActions(site: PagesSite, branch: String, onOpen: (String) 
             DropdownMenuItem(text = { Text("Visit site") }, onClick = { details = false; onOpen(site.url) })
         }
     }
-    FilledTonalButton(onClick = { onOpen(site.url) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Visit") }
+    Button(onClick = { onOpen(site.url) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Visit") }
 }
 
 /** On a successful run of a workflow that deploys to Pages, a button to open the site it published. */
