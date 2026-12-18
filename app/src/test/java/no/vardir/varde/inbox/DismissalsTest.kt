@@ -46,5 +46,6 @@ class DismissalsTest {
         val refused = actionsWriteFailure(403, "delete this run", """{"message":"Resource not accessible by integration"}""")
         assertTrue(refused.contains("HTTP 403") && refused.contains("Resource not accessible") && refused.contains("write access"))
         assertTrue(actionsWriteFailure(409, "delete this run", "").contains("in progress"))
+        assertTrue(actionsWriteFailure(404, "delete this run", "").let { it.contains("already be gone") && it.contains("Private repositories") })
     }
 }

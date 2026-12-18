@@ -47,5 +47,6 @@ class GitHubWritesTest {
         assertTrue(message.contains("created over a month ago"))
         assertTrue(message.contains("write access"))
         assertEquals("GitHub refused the rerun (HTTP 500). Refresh and try again.", rerunFailureMessage(500, "not json"))
+        assertTrue(rerunFailureMessage(404, """{"message":"Not Found"}""").contains("Private repositories"))
     }
 }

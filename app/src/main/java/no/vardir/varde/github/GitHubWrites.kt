@@ -63,13 +63,21 @@ internal fun buildCreateIssueRequest(repo: Repo, title: String, text: String, to
         .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
 }
 
+/**
+ * GitHub's Actions write endpoints (start, rerun, delete, disable) need the full `repo` scope from OAuth tokens, even on
+ * public repositories, and answer 404 without it. Only the "Private repositories" sign-in grants `repo`.
+ */
+internal const val ACTIONS_SCOPE_HINT = "GitHub answers this way when the sign-in lacks full repository access, which Actions " +
+    "needs even on public repositories. If you signed in without \"Private repositories\", sign out and sign in again with it. " +
+    "Otherwise, check that you still have access to this repository."
+
 /** Explains a failed rerun, including GitHub's own reason (for example, runs older than a month can't be rerun). */
 internal fun rerunFailureMessage(code: Int, body: String): String {
     val reason = runCatching { org.json.JSONObject(body).optString("message") }.getOrDefault("")
         .replace(Regex("\\s+"), " ").trim().take(200)
     val hint = when (code) {
         403 -> "If you signed in without write access, sign out and reconnect with it."
-        404 -> "Check that you still have access to this repository."
+        404 -> ACTIONS_SCOPE_HINT
         409 -> "The run may already be running again. Refresh to check."
         else -> "Refresh and try again."
     }
@@ -82,7 +90,7 @@ internal fun actionsWriteFailure(code: Int, what: String, body: String): String 
     val reason = runCatching { org.json.JSONObject(body).optString("message") }.getOrDefault("").replace(Regex("\\s+"), " ").trim().take(200)
     val hint = when (code) {
         403 -> "This needs write access to the repository. If you signed in without it, sign out and reconnect with write access."
-        404 -> "It may already be gone, or you no longer have access."
+        404 -> "It may already be gone. $ACTIONS_SCOPE_HINT"
         409 -> "Runs that are still in progress can't be deleted; cancel or wait for it first."
         else -> "Refresh and try again."
     }
