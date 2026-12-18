@@ -52,6 +52,16 @@ class PagesSiteTest {
         assertTrue(lines.contains("Up to date with main"))
     }
 
+    @Test fun freshnessComesFromHowFarBehindTheLiveDeployIs() {
+        val site = PagesSite("https://a.github.io/b/", null, true)
+        fun behind(n: Int?) = site.copy(deploy = PagesDeploy("abc", "2026-12-08T10:00:00Z", "", n))
+        assertEquals(SiteFreshness.Unknown, siteFreshness(site))
+        assertEquals(SiteFreshness.Unknown, siteFreshness(behind(null)))
+        assertEquals(SiteFreshness.Fresh, siteFreshness(behind(0)))
+        assertEquals(SiteFreshness.Stale, siteFreshness(behind(3)))
+        assertTrue(siteInfoLabel(SiteFreshness.Stale).contains("aren't live"))
+    }
+
     @Test fun decodesWorkflowFilesFromTheContentsApi() {
         val encoded = java.util.Base64.getMimeEncoder().encodeToString("uses: actions/deploy-pages@v4".toByteArray())
         val text = contentText("""{"content":"${encoded.replace("\r\n", "\\n")}"}""") { java.util.Base64.getMimeDecoder().decode(it) }

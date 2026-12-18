@@ -20,6 +20,7 @@ import no.vardir.varde.github.jsonText
 import no.vardir.varde.github.pathPart
 import no.vardir.varde.github.repoApi
 import no.vardir.varde.inbox.relativeAge
+import no.vardir.varde.ui.VardeTheme
 
 /**
  * A repository's GitHub Pages site. [workflow] names the workflow that deploys it, when one was found; [enabled] is
@@ -150,12 +151,35 @@ internal fun siteDetailLines(site: PagesSite, branch: String, now: Instant): Lis
         (site.deploy?.let { deployLines(it, branch, now) } ?: emptyList())
 }
 
+/** How fresh the live site is, at a glance: [Stale] when the default branch has commits that aren't live yet. */
+internal enum class SiteFreshness { Fresh, Stale, Unknown }
+
+internal fun siteFreshness(site: PagesSite): SiteFreshness = when (site.deploy?.behind) {
+    null -> SiteFreshness.Unknown
+    0 -> SiteFreshness.Fresh
+    else -> SiteFreshness.Stale
+}
+
+/** The info button's label, which says what its color shows. */
+internal fun siteInfoLabel(freshness: SiteFreshness): String = when (freshness) {
+    SiteFreshness.Fresh -> "About the website: up to date"
+    SiteFreshness.Stale -> "About the website: newer commits aren't live yet"
+    SiteFreshness.Unknown -> "About the website"
+}
+
 /** Beside the repository's name: an info button that shows the site's details in a menu, and a button that visits it. */
 @Composable
 internal fun PagesSiteActions(site: PagesSite, branch: String, onOpen: (String) -> Unit) {
     var details by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { details = true }) { Icon(Icons.Default.Info, contentDescription = "About the website") }
+        // Colored by freshness, so an outdated site shows before the menu is opened.
+        val freshness = siteFreshness(site)
+        val tint = when (freshness) {
+            SiteFreshness.Fresh -> VardeTheme.colors.success
+            SiteFreshness.Stale -> VardeTheme.colors.pending
+            SiteFreshness.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        IconButton(onClick = { details = true }) { Icon(Icons.Default.Info, contentDescription = siteInfoLabel(freshness), tint = tint) }
         DropdownMenu(expanded = details, onDismissRequest = { details = false }) {
             Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Website", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
