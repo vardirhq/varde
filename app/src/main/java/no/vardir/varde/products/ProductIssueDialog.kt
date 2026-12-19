@@ -18,12 +18,13 @@ import no.vardir.varde.repository.title
 
 @Composable
 internal fun ProductIssueDialog(github: GitHubApi, item: WorkItem, repos: List<Repo>, onClose: () -> Unit, onUncertain: () -> Unit,
-        onCreated: (String) -> Boolean) {
+        onCreated: (url: String, synced: String) -> Boolean) {
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
-    var repoId by remember { mutableStateOf(repos.firstOrNull()?.id) }
+    var repoId by remember { mutableStateOf(item.repoId?.takeIf { id -> repos.any { it.id == id } } ?: repos.firstOrNull()?.id) }
     var title by remember { mutableStateOf(item.title) }
-    var body by remember { mutableStateOf(item.details) }
+    // A mission's issue carries its sections, so an agent can work from the issue alone and Varde can read it back.
+    var body by remember { mutableStateOf(if (item.kind == "Task") missionIssueBody(item) else item.details) }
     var menu by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -67,7 +68,7 @@ internal fun ProductIssueDialog(github: GitHubApi, item: WorkItem, repos: List<R
                     try {
                         val url = github.createIssue(target, title.trim(), body)
                         created = url
-                        if (onCreated(url)) onClose()
+                        if (onCreated(url, issueSyncKey(title.trim(), body))) onClose()
                     } catch (e: CancellationException) { throw e }
                     catch (e: WriteOutcomeUnknown) { unknown = true; onUncertain(); error = e.message }
                     catch (e: Exception) { error = e.message ?: "Could not create issue." }

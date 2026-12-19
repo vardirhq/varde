@@ -14,3 +14,4 @@
 Foundation acceptance: install APK, sign in with GitHub, cancel login, restore session, list accessible personal and organization repositories, filter by owner, refresh, sign out. Test on physical Android. No client secret in APK. CI must compile and run unit tests. Later phases are not implemented by the foundation.
 
 10. [Mobile feature audit](FEATURE_AUDIT.md) — PR review, CI monitoring, artifact comparison and prioritized follow-ups.
+11. [Issues as the agent work queue](ISSUES.md) — missions backed by GitHub issues, a hand-ordered queue per product, dispatch to agents, capture from the share sheet, triage, and validation that closes issues.

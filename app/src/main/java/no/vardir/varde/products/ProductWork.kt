@@ -47,7 +47,10 @@ internal fun ProductWork(
         return portfolio.save(product.copy(work = items))
     }
     fun now() = Instant.now().toString()
-    editing?.let { item -> WorkEditor(item, repos, onCancel = { editing = null }, onSave = { if (update(it)) editing = null }) }
+    editing?.let { item -> WorkEditor(item, repos, onCancel = { editing = null }, onSave = {
+        // A different link is a different issue: forget what Varde last read of the old one.
+        if (update(if (it.url != item.url) it.copy(issueSynced = "") else it)) editing = null
+    }) }
     when (val d = dialog) {
         null -> {}
         is WorkDialog.Delete -> AlertDialog(onDismissRequest = { dialog = null }, title = { Text("Delete ${d.item.kind.lowercase()}?") },
@@ -57,9 +60,17 @@ internal fun ProductWork(
             }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } })
         is WorkDialog.Issue -> ProductIssueDialog(github, d.item, repos, onClose = { dialog = null },
-            onUncertain = { uncertainIssues = uncertainIssues + d.item.id }, onCreated = { url ->
-                portfolio.save(product.copy(work = product.work.map { if (it.id == d.item.id) it.copy(url = url) else it }))
+            onUncertain = { uncertainIssues = uncertainIssues + d.item.id }, onCreated = { url, synced ->
+                update(d.item.copy(url = url, issueSynced = synced).withNote(NoteKind.Note, "Opened issue $url.", now()))
             })
+        is WorkDialog.Link -> LinkIssueDialog(github, d.item, repos, onCancel = { dialog = null }) { if (update(it)) dialog = null }
+        is WorkDialog.UpdateIssue -> UpdateIssueDialog(github, d.item, d.ref, onClose = { dialog = null },
+            onUncertain = { uncertainIssues = uncertainIssues + d.item.id }) { synced ->
+            update(d.item.copy(issueSynced = synced).withNote(NoteKind.Note, "Updated issue #${d.ref.number} from this mission.", now()))
+        }
+        is WorkDialog.Copy -> CopyFromIssueDialog(d.item, d.issue, onCancel = { dialog = null }) {
+            if (update(it.withNote(NoteKind.Note, "Copied the text of issue #${d.issue.ref.number} into this mission.", now()))) dialog = null
+        }
         is WorkDialog.Note -> NoteDialog(d.validation, d.item.repoId?.let { InstalledBuilds.find(context, it) },
             github, repos.firstOrNull { it.id == d.item.repoId }, d.item.delegationIds.mapNotNull(delegations::find).filter { it.outcome == "merged" },
             onCancel = { dialog = null }) { kind, text, evidence ->
@@ -80,11 +91,14 @@ internal fun ProductWork(
             OutlinedButton(onClick = { editing = WorkItem(UUID.randomUUID().toString(), "", kind = "Decision", createdAt = now()) },
                 modifier = Modifier.weight(1f)) { Text("Add decision") }
         }
+        if (repos.isNotEmpty()) TextButton(onClick = { dialog = WorkDialog.Link(WorkItem(UUID.randomUUID().toString(), "", createdAt = now())) }) {
+            Text("Add work from a GitHub issue…")
+        }
         if (product.work.isEmpty()) Text("Nothing added yet.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         product.work.forEachIndexed { index, item ->
             val repo = repos.firstOrNull { it.id == item.repoId }
-            WorkCard(item, repo, delegations, expandedInitially = item.id == focusItem,
+            WorkCard(item, repo, github, delegations, expandedInitially = item.id == focusItem,
                 issueUncertain = item.id in uncertainIssues, canCreateIssue = repos.isNotEmpty(),
                 actions = WorkActions(
                     toggleDone = { update(item.copy(done = !item.done)) },
@@ -96,6 +110,10 @@ internal fun ProductWork(
                     edit = { editing = item },
                     delete = { dialog = WorkDialog.Delete(item) },
                     createIssue = { dialog = WorkDialog.Issue(item) },
+                    linkIssue = { dialog = WorkDialog.Link(item) },
+                    updateIssue = { ref -> dialog = WorkDialog.UpdateIssue(item, ref) },
+                    copyFromIssue = { issue -> dialog = WorkDialog.Copy(item, issue) },
+                    issueRead = { synced -> update(item.copy(issueSynced = synced)) },
                     note = { validation -> dialog = WorkDialog.Note(item, validation) },
                     decide = { dialog = WorkDialog.Decide(item) },
                     reopen = { update(item.reopenDecision(now())) },
@@ -113,6 +131,9 @@ internal fun ProductWork(
 private sealed interface WorkDialog {
     data class Delete(val item: WorkItem) : WorkDialog
     data class Issue(val item: WorkItem) : WorkDialog
+    data class Link(val item: WorkItem) : WorkDialog
+    data class UpdateIssue(val item: WorkItem, val ref: IssueRef) : WorkDialog
+    data class Copy(val item: WorkItem, val issue: IssueSnapshot) : WorkDialog
     data class Note(val item: WorkItem, val validation: Boolean) : WorkDialog
     data class Decide(val item: WorkItem) : WorkDialog
 }
@@ -120,13 +141,14 @@ private sealed interface WorkDialog {
 internal class WorkActions(
     val toggleDone: () -> Unit, val move: (Int) -> Unit, val edit: () -> Unit, val delete: () -> Unit, val createIssue: () -> Unit,
     val note: (validation: Boolean) -> Unit, val decide: () -> Unit, val reopen: () -> Unit, val delegate: (String) -> Unit,
-    val share: () -> Unit,
+    val share: () -> Unit, val linkIssue: () -> Unit, val updateIssue: (IssueRef) -> Unit, val copyFromIssue: (IssueSnapshot) -> Unit,
+    val issueRead: (String) -> Unit,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkCard(
-    item: WorkItem, repo: Repo?, delegations: DelegationTracker, expandedInitially: Boolean, issueUncertain: Boolean,
+    item: WorkItem, repo: Repo?, github: GitHubApi, delegations: DelegationTracker, expandedInitially: Boolean, issueUncertain: Boolean,
     canCreateIssue: Boolean, actions: WorkActions,
 ) {
     var expanded by remember(item.id) { mutableStateOf(expandedInitially) }
@@ -153,7 +175,10 @@ private fun WorkCard(
         WorkFields(item)
         if (issueUncertain) Text("Check GitHub, then reopen this product before retrying.",
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        if (item.url.isNotBlank() && validWorkLink(item.url)) TextButton(onClick = { runCatching { uriHandler.openUri(item.url.trim()) } }) {
+        val issue = issueRef(item.url)?.takeIf { item.kind != "Decision" }
+        if (issue != null) MissionIssuePanel(github, item, issue, onInSync = actions.issueRead, onUpdate = { actions.updateIssue(issue) },
+            onCopy = actions.copyFromIssue)
+        else if (item.url.isNotBlank() && validWorkLink(item.url)) TextButton(onClick = { runCatching { uriHandler.openUri(item.url.trim()) } }) {
             Text("Open linked GitHub item")
         }
         WorkHistory(item.log)
@@ -187,8 +212,8 @@ private fun WorkActionRow(item: WorkItem, status: MissionStatus?, issueUncertain
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More actions for ${item.title}") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 val more = all.filter { it != primary && it != WorkAction.AddNote }.map { it.label to { run(it) } } +
-                    listOfNotNull(("Create GitHub issue…" to actions.createIssue).takeIf {
-                        item.url.isBlank() && canCreateIssue && item.kind != "Decision" && !issueUncertain }) +
+                    (if (item.url.isBlank() && canCreateIssue && item.kind != "Decision" && !issueUncertain)
+                        listOf("Create GitHub issue…" to actions.createIssue, "Link an existing issue…" to actions.linkIssue) else emptyList()) +
                     listOf("Share" to actions.share, "Edit" to actions.edit, "Move up" to { actions.move(-1) }, "Move down" to { actions.move(1) })
                 more.forEach { (label, onClick) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onClick() }) }
                 HorizontalDivider()
