@@ -27,6 +27,8 @@ internal data class WorkItem(
     val decision: String = "",
     val log: List<WorkNote> = emptyList(),
     val createdAt: String = "",
+    /** For a mission backed by the issue in [url]: its title and body as Varde last read or wrote them (see issueSyncKey). */
+    val issueSynced: String = "",
 )
 
 internal val WorkKinds = listOf("Task", "Decision", "Idea", "Milestone")

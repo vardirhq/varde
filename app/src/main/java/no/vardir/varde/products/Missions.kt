@@ -37,7 +37,7 @@ internal fun encodeWorkItem(w: WorkItem): JSONObject = JSONObject().put("id", w.
     .put("kind", w.kind).put("details", w.details).put("url", w.url).put("done", w.done)
     .put("repoId", w.repoId ?: JSONObject.NULL).put("acceptance", w.acceptance).put("constraints", w.constraints)
     .put("questions", w.questions).put("delegations", JSONArray().apply { w.delegationIds.forEach { put(it) } })
-    .put("options", w.options).put("decision", w.decision).put("createdAt", w.createdAt)
+    .put("options", w.options).put("decision", w.decision).put("createdAt", w.createdAt).put("issueSynced", w.issueSynced)
     .put("log", JSONArray().apply { w.log.forEach {
         put(JSONObject().put("at", it.at).put("kind", it.kind.name).put("text", it.text).put("evidence", it.evidence?.encode()))
     } })
@@ -53,6 +53,7 @@ internal fun decodeWorkItem(o: JSONObject): WorkItem {
         acceptance = o.optString("acceptance", ""), constraints = o.optString("constraints", ""), questions = o.optString("questions", ""),
         delegationIds = (0 until delegations.length()).map { delegations.getString(it) }.filter(::isTrackingId).distinct(),
         options = o.optString("options", ""), decision = o.optString("decision", ""), createdAt = o.optString("createdAt", ""),
+        issueSynced = o.optString("issueSynced", ""),
         log = (0 until log.length()).map { i ->
             val n = log.getJSONObject(i)
             WorkNote(n.getString("at"), NoteKind.valueOf(n.getString("kind")), n.getString("text"),
@@ -167,6 +168,7 @@ internal fun localAttention(
  */
 internal fun missionRequest(item: WorkItem, find: (String) -> Delegation?, followUp: String = ""): String = buildString {
     appendLine("Mission: ${item.title}")
+    issueRef(item.url)?.let { appendLine("GitHub issue: ${it.url}") }
     if (item.details.isNotBlank()) appendLine("\nObjective:\n${item.details.trim()}")
     if (followUp.isNotBlank()) appendLine("\nThis assignment:\n${followUp.trim()}")
     if (item.acceptance.isNotBlank()) appendLine("\nAcceptance criteria:\n${item.acceptance.trim()}")

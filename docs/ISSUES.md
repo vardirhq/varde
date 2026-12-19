@@ -1,6 +1,6 @@
 # Issues as the agent work queue
 
-Plan, December 2026. Nothing here is built yet; each phase has a tracking issue.
+Plan, December 2026. Phase 1 is built (not yet tried on a physical device); each later phase has a tracking issue.
 
 GitHub issues are the one task format that every agent Varde delegates to already reads: `@claude` answers a mention on an
 issue and Copilot's coding agent works from an issue assigned to it. A well-written, ordered set of issues is a to-do
@@ -47,12 +47,20 @@ Varde writes a plain Markdown body that reads well to a person and an agent:
 ```
 
 Repository instructions (AGENTS.md, CLAUDE.md) are not copied into the issue: agents read them from the repository, and
-copying them would go stale. A repository's own issue templates (`.github/ISSUE_TEMPLATE`) are offered first when they
-exist; Varde's headings fill the body otherwise.
+copying them would go stale. Offering a repository's own issue templates (`.github/ISSUE_TEMPLATE`) is left for
+triage (phase 4): a template's fields don't map onto a mission's, and an agent works best from the fixed sections.
 
-Reading back, Varde parses these headings and checkboxes when present and shows the rest verbatim. It never rewrites
-sections it can't parse. Before any edit, Varde fetches the issue again; if `updated_at` changed since it was loaded, it
-shows the current text and asks before writing (GitHub has no conditional writes for issues).
+Reading back, Varde recognizes these headings (level 2 or 3, ignoring code blocks) and the checkboxes under acceptance
+criteria. **Update issue…** replaces only those sections: other text, other headings and their content keep their place,
+a section the issue lacked is added after Varde's last one, a field cleared in the mission removes its section, and
+criteria ticked on GitHub stay ticked while their text is unchanged. An issue with none of the headings is reported as
+such; linking it makes its whole body the mission's objective, and updating it adds the sections below the existing text.
+
+GitHub has no conditional writes for issues, so the mission keeps a short key of the issue's title and body as Varde last
+read or wrote them. Before writing, Varde reads the issue again (a saved offline copy is refused); if the key differs,
+it shows the current text and labels the button **Replace on GitHub**. Comments don't change the key, unlike
+`updated_at`. When the mission card loads its issue and the two agree, the key is refreshed. **Copy from issue…** goes the
+other way and changes only the mission.
 
 ## The queue
 
@@ -74,9 +82,11 @@ mission waiting for validation, as today.
 ## Phases
 
 1. **Issue-backed missions** ([#36](https://github.com/vardirhq/varde/issues/36)). Link a mission to a new or existing issue; write and read the body format; show state,
-   labels, assignees and linked pull requests (timeline cross-references) on the mission. Portfolio format version 5;
-   older portfolios load unchanged. *Acceptance:* body round trip, partial and hand-edited bodies, the stale-edit check
-   and old portfolios are unit tested.
+   labels, assignees and linked pull requests (timeline cross-references) on the mission. **Done:** create (prefilled with the sections), link
+   by number or URL, add a mission from an issue, update, copy from the issue, and the issue named in handovers. The key
+   is one optional field, so the portfolio stays version 4 and older Varde builds still read new backups (they drop the
+   key, which only means the next update asks first). *Acceptance:* body round trip, partial and hand-edited bodies, the
+   stale-edit check and storage are unit tested (`MissionIssueTest`). *Not yet tried on a physical device.*
 2. **Queue and dispatch** ([#37](https://github.com/vardirhq/varde/issues/37)). The per-product queue, manual order, ready label, dispatch from the queue and the in-flight
    warning. *Acceptance:* ordering with unlisted and closed issues, label filtering across repositories, unit tested.
 3. **Capture** ([#38](https://github.com/vardirhq/varde/issues/38)). Android share target: a shared link, text or screenshot opens a draft issue (or mission) for a chosen

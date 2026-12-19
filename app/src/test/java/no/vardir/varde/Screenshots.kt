@@ -135,6 +135,14 @@ class Screenshots {
         path.endsWith("/releases?per_page=10") || path.endsWith("/releases?per_page=30") -> org.json.JSONArray().put(JSONObject().put("tag_name", "v0.4.0")
             .put("name", "v0.4.0").put("published_at", ago(3)).put("draft", false).put("prerelease", false).put("assets", org.json.JSONArray())).toString()
         "/compare/" in path -> JSONObject().put("ahead_by", 7).put("total_commits", 7).put("commits", org.json.JSONArray()).toString()
+        path == "repos/vardirhq/varde/issues/36" -> JSONObject().put("number", 36).put("title", "Group the inbox by product")
+            .put("body", "## Objective\n\nLet focused products lead.\n\n## Acceptance criteria\n\n- [x] Focused products first")
+            .put("state", "open").put("updated_at", ago(1)).put("labels", org.json.JSONArray().put(JSONObject().put("name", "agent-ready")))
+            .put("assignees", org.json.JSONArray().put(JSONObject().put("login", "Copilot"))).toString()
+        path.startsWith("repos/vardirhq/varde/issues/36/timeline") -> org.json.JSONArray().put(JSONObject().put("event", "cross-referenced")
+            .put("source", JSONObject().put("issue", JSONObject().put("number", 52).put("title", "Group inbox items by product").put("state", "open")
+                .put("html_url", "https://github.com/vardirhq/varde/pull/52").put("repository", JSONObject().put("full_name", "vardirhq/varde"))
+                .put("pull_request", JSONObject().put("merged_at", JSONObject.NULL))))).toString()
         path == "repos/vardirhq/varde" -> JSONObject().put("full_name", "vardirhq/varde").put("html_url", varde.url).put("default_branch", "main")
             .put("description", varde.description).put("has_pages", true).put("language", "Kotlin").put("open_issues_count", 9).put("stargazers_count", 12).toString()
         else -> throw java.io.IOException("No fixture for $path")
@@ -167,7 +175,8 @@ class Screenshots {
                 WorkItem("m1", "Offline sync for the inbox", details = "Open the inbox without a connection.", repoId = 1,
                     acceptance = "- Opens offline\n- Shows when data was saved", constraints = "No backend", createdAt = ago(9))
                     .withDelegation(merged, "vardirhq/varde", ago(6)),
-                WorkItem("m2", "Group the inbox by product", details = "Let focused products lead.", repoId = 1)
+                WorkItem("m2", "Group the inbox by product", details = "Let focused products lead.", repoId = 1,
+                    acceptance = "- Focused products first\n- Groups survive rotation", url = "https://github.com/vardirhq/varde/issues/36")
                     .withNote(NoteKind.Failed, "Tested build: varde-debug (0.4.0-dev.61). Groups collapse on rotation.", ago(1)),
                 WorkItem("d1", "Where do screenshots live?", kind = "Decision", details = "Validation needs screenshots.",
                     options = "App-private storage, shared on export\nAttach to a GitHub issue comment\nDon't keep screenshots"),
